@@ -12,7 +12,7 @@ import { UnregisteredView } from './unregistered';
       <app-registered-coupled />
     }
     @else if (userIsRegistered()) {
-      <app-registered-uncoupled />
+      <app-registered-uncoupled (userCoupled)="checkUserStatus()" />
     }
     @else {
       <app-unregistered (userRegistered)="checkUserStatus()" />
@@ -29,10 +29,10 @@ export class App {
   }
   
   protected async checkUserStatus() {
-    const value = await AsyncStorage.getItem('userIsRegistered');
-    this.userIsRegistered.set(value === 'true');
+    const value = await AsyncStorage.getItem('userId');
+    this.userIsRegistered.set(value !== null);
 
-    const coupledValue = await AsyncStorage.getItem('userIsCoupled');
-    this.userIsCoupled.set(coupledValue === 'true');
+    const coupledValue = await AsyncStorage.getItem('userCoupleId');
+    this.userIsCoupled.set(coupledValue !== null);
   }
 }

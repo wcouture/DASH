@@ -82,8 +82,20 @@ export class UnregisteredView {
 
   async registerUser() {
     const username = this.username();
-    if (username) {
-      await AsyncStorage.setItem('userIsRegistered', 'true');
+    const user = {
+      Name: username,
+      UserId: 0
+    }
+
+    const response = await fetch('https://dash.willc-dev.net/user', {
+      method: "POST",
+      headers: {},
+      body: JSON.stringify(user)
+    });
+    
+    if (response.ok) {
+      const responseData = await response.json();
+      await AsyncStorage.setItem('userId', responseData.UserId.toString());
       this.userRegistered.emit();
     }
   }

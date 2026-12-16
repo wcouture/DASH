@@ -6,6 +6,7 @@ import { AppRegistry, Image, Platform, processColor } from 'react-native';
 import { mount } from '@ng-native/platform';
 import { currentConditions, deviceTokens, watchConditions } from '@ng-native/device';
 import { getFabricUIManager, registerPlatformComponents } from '@ng-native/fabric';
+import { provideNativeHttpClient } from '@ng-native/platform/http';
 import { App } from './app/app.ts';
 
 registerPlatformComponents(Platform.OS);
@@ -22,6 +23,8 @@ const mountOptions = () => ({
   tokens: deviceTokens(),
   // Turns a `require('./x.png')` into something native can load. Without it images are blank.
   resolveAssetSource: (value: unknown) => Image.resolveAssetSource(value as never),
+  // HTTP client provider for making requests
+  providers: [provideNativeHttpClient()],
 });
 
 if (process.env.EXPO_PUBLIC_DEVICE_TESTS) {
