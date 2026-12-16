@@ -15,7 +15,7 @@ import { UnregisteredView } from './unregistered';
       <app-registered-uncoupled />
     }
     @else {
-      <app-unregistered />
+      <app-unregistered (userRegistered)="checkUserStatus()" />
     }
   `,
   host: { style: 'flex: 1' },
@@ -28,7 +28,7 @@ export class App {
     this.checkUserStatus();
   }
   
-  private async checkUserStatus() {
+  protected async checkUserStatus() {
     const value = await AsyncStorage.getItem('userIsRegistered');
     this.userIsRegistered.set(value === 'true');
 
