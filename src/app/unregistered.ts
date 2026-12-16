@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, Output, EventEmitter, signal } from '@angular/core';
 import { Pressable, SafeAreaProvider, SafeAreaView, Text, TextInput, View } from '@ng-native/components';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -13,7 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
           
           <text class="hint">Username:</text>
           <text-input [(value)]="username" />
-          <pressable (press)="registerUser()">
+          <pressable (press)="registerUser()" accessibilityRole="button">
             <text class="label">Register</text>
           </pressable>
         </view>
@@ -78,11 +78,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 })
 export class UnregisteredView {
   protected readonly username = signal('');
+  @Output() userRegistered = new EventEmitter<void>();
 
   async registerUser() {
     const username = this.username();
     if (username) {
       await AsyncStorage.setItem('userIsRegistered', 'true');
+      this.userRegistered.emit();
     }
   }
 }
