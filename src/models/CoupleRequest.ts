@@ -1,5 +1,5 @@
 export interface CoupleRequest {
-  RequestId: string;
-  UserIdFrom: string;
-  UserName: string;
+  requestId: string;
+  userIdFrom: string;
+  userName: string;
 };

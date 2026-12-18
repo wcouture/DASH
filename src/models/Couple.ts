@@ -1,5 +1,5 @@
 export interface Couple {
-  CoupleId: string;
-  User1Id: string;
-  User2Id: string;
+  coupleId: string;
+  user1Id: string;
+  user2Id: string;
 }

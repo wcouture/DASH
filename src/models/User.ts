@@ -1,4 +1,4 @@
 export interface User {
-  UserId: string;
-  Name: string;
+  userId: string;
+  name: string;
 };

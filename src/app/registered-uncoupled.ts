@@ -16,20 +16,18 @@ import { CoupleRequest } from '../models/CoupleRequest';
         <view class="body">
           <text class="title">Select a user to couple your account</text>
           <scroll-view class="list-container">
-            @for (user of users(); track user.UserId) {
-              @if (!isCurrentUser(user.UserId)) {
-                <pressable (press)="sendCoupleRequest(user)" class="user-item" accessibilityRole="button">
-                  <text class="user-name">{{ user.Name }}</text>
-                </pressable>
-              }
+            @for (user of users(); track user.userId) {
+              <pressable (press)="sendCoupleRequest(user)" class="user-item" accessibilityRole="button">
+                <text class="user-name">{{ user.name }}</text>
+              </pressable>
             }
           </scroll-view>
 
           <text class="subtitle">Incoming couple requests</text>
           <scroll-view class="list-container">
-            @for (request of coupleRequests(); track request.RequestId) {
+            @for (request of coupleRequests(); track request.requestId) {
               <pressable (press)="createCouple(request)" class="request-item" accessibilityRole="button">
-                <text class="request-name">{{ request.UserName }}</text>
+                <text class="request-name">{{ request.userName }}</text>
               </pressable>
             }
           </scroll-view>
@@ -144,7 +142,10 @@ export class RegisteredUncoupledView implements OnInit {
     this.http
       .get<User[]>('https://dash.willc-dev.net/users')
       .subscribe({
-        next: (users) => this.users.set(users),
+        next: (users) => {
+          const filtered = users.filter(u => u.userId !== this.currentUserId());
+          this.users.set(filtered);
+        },
         error: (err) => console.error('Failed to fetch users:', err),
       });
   }
@@ -178,7 +179,7 @@ export class RegisteredUncoupledView implements OnInit {
 
       const params = new URLSearchParams({
         userIdFrom,
-        userIdTo: selectedUser.UserId,
+        userIdTo: selectedUser.userId,
       });
 
       const response = await fetch(
@@ -187,7 +188,7 @@ export class RegisteredUncoupledView implements OnInit {
       );
 
       if (response.ok) {
-        console.log(`Successfully sent couple request to ${selectedUser.Name}`);
+        console.log(`Successfully sent couple request to ${selectedUser.name}`);
       } else {
         console.error('Failed to send couple request');
       }
@@ -205,9 +206,9 @@ export class RegisteredUncoupledView implements OnInit {
       }
 
       const couple: Couple = {
-        CoupleId: '0',
-        User1Id: currentUserId,
-        User2Id: request.UserIdFrom,
+        coupleId: '0',
+        user1Id: currentUserId,
+        user2Id: request.userIdFrom,
       };
 
       const response = await fetch('https://dash.willc-dev.net/couple', {
@@ -217,9 +218,9 @@ export class RegisteredUncoupledView implements OnInit {
       });
 
       if (response.ok) {
-        console.log(`Successfully created couple with ${request.UserName}`);
+        console.log(`Successfully created couple with ${request.userName}`);
         const responseObj = await response.json();
-        await AsyncStorage.setItem('userCoupleId', responseObj.CoupleId.toString());
+        await AsyncStorage.setItem('userCoupleId', responseObj.coupleId.toString());
         this.userCoupled.emit();
       } else {
         console.error('Failed to create couple');
@@ -227,9 +228,5 @@ export class RegisteredUncoupledView implements OnInit {
     } catch (err) {
       console.error('Error creating couple:', err);
     }
-  }
-
-  isCurrentUser(userId: string): boolean {
-    return userId === this.currentUserId();
   }
 }

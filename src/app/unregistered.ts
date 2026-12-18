@@ -80,22 +80,29 @@ export class UnregisteredView {
   protected readonly username = signal('');
   @Output() userRegistered = new EventEmitter<void>();
 
-  async registerUser() {
+  async registerUser() {    
     const username = this.username();
     const user = {
-      Name: username,
-      UserId: 0
+      name: username,
+      userId: "0"
     }
 
     const response = await fetch('https://dash.willc-dev.net/user', {
       method: "POST",
-      headers: {},
+      headers: {
+        'Content-Type': 'application/json'
+      },
       body: JSON.stringify(user)
     });
     
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("Error response:", errorText);
+    }
+
     if (response.ok) {
       const responseData = await response.json();
-      await AsyncStorage.setItem('userId', responseData.UserId.toString());
+      await AsyncStorage.setItem('userId', responseData.userId.toString());
       this.userRegistered.emit();
     }
   }
