@@ -116,50 +116,7 @@ https://dash.willc-dev.net
 **Error Cases:**
 - `400 Bad Request`: Missing or invalid fields
 - `404 Not Found`: Question or user not found
-- `409 Conflict`: User already answered this question (should use PUT instead)
-
----
-
-### 4. Update Answer to Question
-
-**Endpoint:** `PUT /question/{questionId}/answer/{answerId}`
-
-**Description:** Updates an existing answer submitted by the current user.
-
-**Parameters:**
-- `questionId` (path, required): The ID of the question
-- `answerId` (path, required): The ID of the answer to update
-
-**Request Body:**
-```json
-{
-  "QuestionId": "q-123",
-  "UserId": "user-001",
-  "Answer": "Updated answer text with more detail."
-}
-```
-
-**Response:** `200 OK`
-```json
-{
-  "AnswerId": "a-458",
-  "QuestionId": "q-123",
-  "UserId": "user-001",
-  "Answer": "Updated answer text with more detail.",
-  "AnsweredAt": "2024-01-16T10:00:00Z"
-}
-```
-
-**Validation:**
-- `Answer` field must not be empty
-- `AnswerId` must correspond to an existing answer
-- User can only update their own answers
-
-**Error Cases:**
-- `400 Bad Request`: Missing or invalid fields
-- `403 Forbidden`: User attempting to update another user's answer
-- `404 Not Found`: Answer or question not found
-- `422 Unprocessable Entity`: Answer belongs to different question
+- `409 Conflict`: User already answered this question (cannot answer twice)
 
 ---
 
@@ -249,12 +206,6 @@ Example:
 3. User submits answer
    ```
    POST /question/{questionId}/answer
-   Body: { QuestionId, UserId, Answer }
-   ```
-
-4. User wants to edit answer
-   ```
-   PUT /question/{questionId}/answer/{answerId}
    Body: { QuestionId, UserId, Answer }
    ```
 

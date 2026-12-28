@@ -32,11 +32,7 @@ import { QuestionWithAnswers, QuestionAnswer } from '../models/Question';
               <view class="answer-box">
                 <text class="answer-text">{{ currentUserAnswer()!.Answer }}</text>
               </view>
-              <pressable class="edit-button" (press)="toggleEditMode()">
-                <text class="edit-button-text">{{ isEditMode() ? 'Cancel' : 'Edit Answer' }}</text>
-              </pressable>
-            }
-            @if (!currentUserAnswer() || isEditMode()) {
+            } @else {
               <view>
                 <text-input
                   [value]="answerText()"
@@ -47,7 +43,7 @@ import { QuestionWithAnswers, QuestionAnswer } from '../models/Question';
                   class="text-input"
                 />
                 <pressable class="submit-button" (press)="submitAnswer()">
-                  <text class="submit-button-text">{{ isEditMode() ? 'Update Answer' : 'Submit Answer' }}</text>
+                  <text class="submit-button-text">Submit Answer</text>
                 </pressable>
               </view>
             }
@@ -140,18 +136,6 @@ import { QuestionWithAnswers, QuestionAnswer } from '../models/Question';
       font-size: 16px;
       font-weight: 600;
     }
-    .edit-button {
-      background-color: #f5f5f7;
-      border-radius: 6px;
-      padding: 10px;
-      align-items: center;
-      margin-top: 4px;
-    }
-    .edit-button-text {
-      color: #007aff;
-      font-size: 14px;
-      font-weight: 500;
-    }
     @media (prefers-color-scheme: dark) {
       .screen {
         background-color: #101014;
@@ -201,7 +185,6 @@ export class QuestionAnswerView implements OnInit {
   answerText = signal<string>('');
   currentUserAnswer = signal<QuestionAnswer | null>(null);
   partnerAnswer = signal<QuestionAnswer | null>(null);
-  isEditMode = signal(false);
   private currentUserId: string | null = null;
 
   constructor(private http: HttpClient) {}
@@ -264,16 +247,10 @@ export class QuestionAnswerView implements OnInit {
         Answer: this.answerText(),
       };
 
-      const endpoint = this.isEditMode() 
-        ? `https://dash.willc-dev.net/question/${this.questionValue()!.QuestionId}/answer/${this.currentUserAnswer()!.AnswerId}`
-        : `https://dash.willc-dev.net/question/${this.questionValue()!.QuestionId}/answer`;
+      const endpoint = `https://dash.willc-dev.net/question/${this.questionValue()!.QuestionId}/answer`;
 
       const response = await new Promise<QuestionAnswer>((resolve) => {
-        const request = this.isEditMode()
-          ? this.http.put<QuestionAnswer>(endpoint, payload)
-          : this.http.post<QuestionAnswer>(endpoint, payload);
-
-        request.subscribe({
+        this.http.post<QuestionAnswer>(endpoint, payload).subscribe({
           next: (answer) => {
             resolve(answer);
           },
@@ -286,18 +263,11 @@ export class QuestionAnswerView implements OnInit {
 
       if (response) {
         this.currentUserAnswer.set(response);
-        this.isEditMode.set(false);
+        this.answerText.set('');
       }
     } catch (err) {
       console.error('Error submitting answer:', err);
     }
-  }
-
-  toggleEditMode(): void {
-    if (this.isEditMode()) {
-      this.answerText.set(this.currentUserAnswer()?.Answer || '');
-    }
-    this.isEditMode.set(!this.isEditMode());
   }
 
   getPartnerAnswerStyle() {
