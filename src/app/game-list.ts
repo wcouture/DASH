@@ -197,11 +197,18 @@ export class GameListComponent implements OnInit {
 
   async selectGame(game: GameListItem): Promise<void> {
     if (game.id === 1) {
-      if (!game.hasActiveGame && this.coupleId) {
+      if (!this.coupleId) return;
+
+      if (!game.hasActiveGame) {
         try {
-          await this.gameService.startGame(this.coupleId, game.id);
+          const gameRun = await this.gameService.startGame(this.coupleId, game.id);
+          if (!gameRun.isActive) return;
+          this.games.update((games) =>
+            games.map((item) => item.id === game.id ? { ...item, hasActiveGame: true } : item)
+          );
         } catch (error) {
           console.error('Error starting game:', error);
+          return;
         }
       }
       this.currentView.set('tictactoe');

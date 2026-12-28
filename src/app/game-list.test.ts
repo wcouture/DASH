@@ -37,4 +37,27 @@ describe('GameListComponent', () => {
     expect(screen.getByText('Tic Tac Toe')).toBeDefined();
     expect(screen.getByText('Classic Tic Tac Toe game')).toBeDefined();
   });
+
+  it('does not navigate when starting a game fails', async () => {
+    const component = new GameListComponent(gameService);
+    component.coupleId = 1;
+    vi.mocked(gameService.startGame).mockRejectedValue(new Error('start failed'));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await component.selectGame(component.games()[0]);
+
+    expect(component.currentView()).toBe('list');
+    expect(component.games()[0].hasActiveGame).toBe(false);
+    consoleError.mockRestore();
+  });
+
+  it('marks a successfully started game as active', async () => {
+    const component = new GameListComponent(gameService);
+    component.coupleId = 1;
+
+    await component.selectGame(component.games()[0]);
+
+    expect(component.currentView()).toBe('tictactoe');
+    expect(component.games()[0].hasActiveGame).toBe(true);
+  });
 });

@@ -1,7 +1,9 @@
-import { Component, Input, OnInit, signal, Output, EventEmitter } from '@angular/core';
+import { Component, Input, OnInit, OnDestroy, signal, Output, EventEmitter } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView } from '@ng-native/components';
 import { GameService } from '../services/GameService';
 import { TicTacToeState } from '../models/Game';
+import { Couple } from '../models/Couple';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 @Component({
@@ -23,7 +25,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
             @if (gameState()) {
               <view class="status">
                 @if (gameState()!.winner) {
-                  <text class="result-text">{{ gameState()!.winner === 'draw' ? 'It\'s a Draw!' : gameState()!.winner + ' Wins!' }}</text>
+                  <text class="result-text">{{ gameState()!.winner === 'draw' ? "It's a Draw!" : gameState()!.winner + ' Wins!' }}</text>
                 }
                 @else {
                   <text class="current-player">Current Turn: {{ gameState()!.currentPlayer }}</text>
@@ -128,7 +130,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
       justify-content: center;
     }
     .cell {
-      width: 32%;
+      width: 30%;
       aspect-ratio: 1;
       background-color: #ffffff;
       border-radius: 12px;
@@ -211,39 +213,74 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
   `,
   host: { style: 'flex: 1' },
 })
-export class TicTacToeComponent implements OnInit {
+export class TicTacToeComponent implements OnInit, OnDestroy {
   @Input() gameRunId: number | null = null;
   @Input() coupleId: number | null = null;
   @Output() back = new EventEmitter<void>();
 
   gameState = signal<TicTacToeState | null>(null);
-  userSymbol = signal<'X' | 'O'>('X');
+  userSymbol = signal<'X' | 'O' | null>(null);
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
 
-  constructor(private gameService: GameService) {}
+  constructor(private gameService: GameService, private http: HttpClient) {}
 
   ngOnInit(): void {
     this.loadGameState();
+    this.refreshTimer = setInterval(() => this.refreshGameState(), 5000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.refreshTimer) {
+      clearInterval(this.refreshTimer);
+    }
   }
 
   private async loadGameState(): Promise<void> {
     if (!this.coupleId) return;
 
     try {
+      await this.loadUserSymbol();
       const ticTacToeGameId = 1;
       const gameRun = await this.gameService.getGameRun(this.coupleId, ticTacToeGameId);
 
       if (gameRun) {
         const state = JSON.parse(gameRun.gameState) as TicTacToeState;
         this.gameState.set(state);
-        const userId = await AsyncStorage.getItem('userId');
-        const coupleId = await AsyncStorage.getItem('userCoupleId');
-        this.userSymbol.set((userId && parseInt(userId) % 2 === 0) ? 'O' : 'X');
       } else {
         this.initializeNewGame();
       }
     } catch (error) {
       console.error('Error loading game state:', error);
-      this.initializeNewGame();
+    }
+  }
+
+  private async loadUserSymbol(): Promise<void> {
+    const userId = await AsyncStorage.getItem('userId');
+    if (!userId || !this.coupleId) return;
+
+    const couple = await new Promise<Couple>((resolve, reject) => {
+      this.http.get<Couple>(`https://dash.willc-dev.net/couple?id=${this.coupleId}`)
+        .subscribe({
+          next: resolve,
+          error: reject,
+        });
+    });
+
+    if (couple.User1Id === userId) {
+      this.userSymbol.set('X');
+    } else if (couple.User2Id === userId) {
+      this.userSymbol.set('O');
+    }
+  }
+
+  private async refreshGameState(): Promise<void> {
+    if (!this.coupleId) return;
+
+    try {
+      const serializedState = await this.gameService.getGameState(this.coupleId, 1);
+      this.gameState.set(JSON.parse(serializedState) as TicTacToeState);
+    } catch (error) {
+      console.error('Error refreshing game state:', error);
     }
   }
 
@@ -289,10 +326,13 @@ export class TicTacToeComponent implements OnInit {
       newState.gameOverReason = 'Board is full';
     }
 
-    this.gameState.set(newState);
-
     if (this.coupleId) {
-      await this.gameService.updateGameState(this.coupleId, 1, JSON.stringify(newState));
+      try {
+        await this.gameService.updateGameState(this.coupleId, 1, JSON.stringify(newState));
+        this.gameState.set(newState);
+      } catch (error) {
+        console.error('Error saving game state:', error);
+      }
     }
   }
 
