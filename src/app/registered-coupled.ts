@@ -37,6 +37,13 @@ type ViewState = 'home' | 'questions' | 'answer';
               }
             </view>
 
+            @if (daysTogether() > 0) {
+              <view class="days-together">
+                <text class="days-number">{{ daysTogether() }}</text>
+                <text class="days-label">Days Together</text>
+              </view>
+            }
+
             <pressable class="questions-button" (press)="navigateTo('questions')" accessibilityRole="button" accessibilityLabel="Open daily questions">
               <text class="button-text">Daily Questions</text>
               <text class="button-arrow">›</text>
@@ -118,6 +125,25 @@ type ViewState = 'home' | 'questions' | 'answer';
       text-align: center;
       margin-top: 24px;
     }
+    .days-together {
+      background-color: #ffffff;
+      border-radius: 12px;
+      padding: 32px 16px;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+    .days-number {
+      color: #007aff;
+      font-size: 48px;
+      font-weight: 700;
+    }
+    .days-label {
+      color: #666666;
+      font-size: 16px;
+      font-weight: 500;
+    }
     .questions-button {
       background-color: #007aff;
       border-radius: 12px;
@@ -175,6 +201,15 @@ type ViewState = 'home' | 'questions' | 'answer';
       .loading {
         color: #999999;
       }
+      .days-together {
+        background-color: #1f1f23;
+      }
+      .days-number {
+        color: #0a84ff;
+      }
+      .days-label {
+        color: #999999;
+      }
       .header-bar {
         background-color: #1f1f23;
         border-bottom-color: #3f3f43;
@@ -190,6 +225,7 @@ export class RegisteredCoupledView implements OnInit {
   partnerName = signal<string | null>(null);
   currentView = signal<ViewState>('home');
   selectedQuestion = signal<QuestionWithAnswers | null>(null);
+  daysTogether = signal<number>(0);
   coupleId: string | null = null;
   private currentUserId: string | null = null;
 
@@ -232,13 +268,30 @@ export class RegisteredCoupledView implements OnInit {
       this.http
         .get<Couple>(`https://dash.willc-dev.net/couple?id=${coupleId}`)
         .subscribe({
-          next: (couple) => resolve(couple),
+          next: (couple) => {
+            if (couple.CreatedDate) {
+              this.calculateDaysTogether(couple.CreatedDate);
+            }
+            resolve(couple);
+          },
           error: (err) => {
             console.error('Failed to fetch couple:', err);
             resolve(null);
           },
         });
     });
+  }
+
+  private calculateDaysTogether(createdDate: string): void {
+    try {
+      const created = new Date(createdDate);
+      const now = new Date();
+      const diff = now.getTime() - created.getTime();
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      this.daysTogether.set(Math.max(0, days));
+    } catch (err) {
+      console.error('Error calculating days together:', err);
+    }
   }
 
   private async loadCurrentUserInfo(): Promise<void> {
