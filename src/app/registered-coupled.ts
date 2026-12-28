@@ -6,12 +6,13 @@ import { Couple } from '../models/Couple';
 import { User } from '../models/User';
 import { QuestionListView } from './question-list';
 import { QuestionAnswerView } from './question-answer';
+import { GameListComponent } from './game-list';
 import { QuestionWithAnswers } from '../models/Question';
 
-type ViewState = 'home' | 'questions' | 'answer';
+type ViewState = 'home' | 'questions' | 'answer' | 'games';
 
 @Component({
-  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, QuestionListView, QuestionAnswerView],
+  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, QuestionListView, QuestionAnswerView, GameListComponent],
   selector: 'app-registered-coupled',
   template: `
     <safe-area-provider>
@@ -48,7 +49,18 @@ type ViewState = 'home' | 'questions' | 'answer';
               <text class="button-text">Daily Questions</text>
               <text class="button-arrow">›</text>
             </pressable>
+
+            <pressable class="games-button" (press)="navigateTo('games')" accessibilityRole="button" accessibilityLabel="Open games">
+              <text class="button-text">Games</text>
+              <text class="button-arrow">›</text>
+            </pressable>
           </view>
+        }
+        @else if (currentView() === 'games') {
+          <app-game-list 
+            [coupleId]="parsedCoupleId()"
+            (back)="navigateTo('home')"
+          ></app-game-list>
         }
         @else if (currentView() === 'questions') {
           <view class="header-bar">
@@ -153,6 +165,15 @@ type ViewState = 'home' | 'questions' | 'answer';
       justify-content: space-between;
       margin-top: 16px;
     }
+    .games-button {
+      background-color: #34c759;
+      border-radius: 12px;
+      padding: 16px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+    }
     .button-text {
       color: #ffffff;
       font-size: 16px;
@@ -230,6 +251,10 @@ export class RegisteredCoupledView implements OnInit {
   private currentUserId: string | null = null;
 
   constructor(private http: HttpClient) {}
+
+  parsedCoupleId() {
+    return this.coupleId ? parseInt(this.coupleId, 10) : null;
+  }
 
   ngOnInit(): void {
     this.loadPartnerInfo();
