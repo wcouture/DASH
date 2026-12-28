@@ -1,36 +1,72 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { SafeAreaProvider, SafeAreaView, Text, View } from '@ng-native/components';
+import { SafeAreaProvider, SafeAreaView, Text, View, Pressable } from '@ng-native/components';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Couple } from '../models/Couple';
 import { User } from '../models/User';
+import { QuestionListView } from './question-list';
+import { QuestionAnswerView } from './question-answer';
+import { QuestionWithAnswers } from '../models/Question';
+
+type ViewState = 'home' | 'questions' | 'answer';
 
 @Component({
-  imports: [SafeAreaProvider, SafeAreaView, Text, View],
+  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, QuestionListView, QuestionAnswerView],
   selector: 'app-registered-coupled',
   template: `
     <safe-area-provider>
       <safe-area-view class="screen">
-        <view class="body">
-          <text class="title">Your Partner</text>
-          <view class="user-info">
-            @if (currentUserName()) {
-              <view class="user-item">
-                <text class="label">You</text>
-                <text class="name">{{ currentUserName() }}</text>
-              </view>
-            }
-            @if (partnerName()) {
-              <view class="user-item">
-                <text class="label">Partner</text>
-                <text class="name">{{ partnerName() }}</text>
-              </view>
-            }
-            @if (!currentUserName() || !partnerName()) {
-              <text class="loading">Loading partner information...</text>
-            }
+        @if (currentView() === 'home') {
+          <view class="body">
+            <text class="title">Your Partner</text>
+            <view class="user-info">
+              @if (currentUserName()) {
+                <view class="user-item">
+                  <text class="label">You</text>
+                  <text class="name">{{ currentUserName() }}</text>
+                </view>
+              }
+              @if (partnerName()) {
+                <view class="user-item">
+                  <text class="label">Partner</text>
+                  <text class="name">{{ partnerName() }}</text>
+                </view>
+              }
+              @if (!currentUserName() || !partnerName()) {
+                <text class="loading">Loading partner information...</text>
+              }
+            </view>
+
+            <pressable class="questions-button" (press)="navigateTo('questions')" accessibilityRole="button" accessibilityLabel="Open daily questions">
+              <text class="button-text">Daily Questions</text>
+              <text class="button-arrow">›</text>
+            </pressable>
           </view>
-        </view>
+        }
+        @else if (currentView() === 'questions') {
+          <view class="header-bar">
+            <pressable (press)="navigateTo('home')" accessibilityRole="button" accessibilityLabel="Back to home">
+              <text class="back-button">‹</text>
+            </pressable>
+            <text class="header-title">Questions</text>
+            <view style="width: 44px;"></view>
+          </view>
+          <app-question-list></app-question-list>
+        }
+        @else if (currentView() === 'answer' && selectedQuestion()) {
+          <view class="header-bar">
+            <pressable (press)="navigateTo('questions')" accessibilityRole="button" accessibilityLabel="Back to questions">
+              <text class="back-button">‹</text>
+            </pressable>
+            <text class="header-title">Answer Question</text>
+            <view style="width: 44px;"></view>
+          </view>
+          <app-question-answer 
+            [question]="selectedQuestion()"
+            [coupleId]="coupleId"
+            [partnerName]="partnerName() || ''"
+          ></app-question-answer>
+        }
       </safe-area-view>
     </safe-area-provider>
   `,
@@ -56,6 +92,7 @@ import { User } from '../models/User';
     }
     .user-info {
       gap: 16px;
+      margin-bottom: 32px;
     }
     .user-item {
       background-color: #ffffff;
@@ -81,6 +118,44 @@ import { User } from '../models/User';
       text-align: center;
       margin-top: 24px;
     }
+    .questions-button {
+      background-color: #007aff;
+      border-radius: 12px;
+      padding: 16px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 16px;
+    }
+    .button-text {
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .button-arrow {
+      color: #ffffff;
+      font-size: 24px;
+    }
+    .header-bar {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #ffffff;
+      padding: 12px 16px;
+      border-bottom-width: 1px;
+      border-bottom-color: #e5e5ea;
+    }
+    .back-button {
+      font-size: 28px;
+      color: #007aff;
+      width: 44px;
+      text-align: center;
+    }
+    .header-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #101014;
+    }
     @media (prefers-color-scheme: dark) {
       .screen {
         background-color: #101014;
@@ -100,12 +175,22 @@ import { User } from '../models/User';
       .loading {
         color: #999999;
       }
+      .header-bar {
+        background-color: #1f1f23;
+        border-bottom-color: #3f3f43;
+      }
+      .header-title {
+        color: #ffffff;
+      }
     }
   `,
 })
 export class RegisteredCoupledView implements OnInit {
   currentUserName = signal<string | null>(null);
   partnerName = signal<string | null>(null);
+  currentView = signal<ViewState>('home');
+  selectedQuestion = signal<QuestionWithAnswers | null>(null);
+  coupleId: string | null = null;
   private currentUserId: string | null = null;
 
   constructor(private http: HttpClient) {}
@@ -114,17 +199,21 @@ export class RegisteredCoupledView implements OnInit {
     this.loadPartnerInfo();
   }
 
+  navigateTo(view: ViewState): void {
+    this.currentView.set(view);
+  }
+
   private async loadPartnerInfo(): Promise<void> {
     try {
       this.currentUserId = await AsyncStorage.getItem('userId');
-      const coupleId = await AsyncStorage.getItem('userCoupleId');
+      this.coupleId = await AsyncStorage.getItem('userCoupleId');
 
-      if (!this.currentUserId || !coupleId) {
+      if (!this.currentUserId || !this.coupleId) {
         console.error('User ID or Couple ID not found in storage');
         return;
       }
 
-      const couple = await this.fetchCouple(coupleId);
+      const couple = await this.fetchCouple(this.coupleId);
       if (!couple) return;
 
       const partnerId = couple.User1Id === this.currentUserId ? couple.User2Id : couple.User1Id;
