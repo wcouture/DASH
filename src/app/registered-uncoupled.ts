@@ -60,16 +60,19 @@ import { CoupleRequest } from '../models/CoupleRequest';
       color: #101014;
       font-size: 18px;
       font-weight: 600;
-      margin-top: 12px;
+      margin-top: 20px;
+      margin-bottom: 8px;
     }
     .list-container {
       flex: 1;
     }
     .user-item {
-      padding: 12px 16px;
+      padding: 16px;
       background-color: #ffffff;
-      border-radius: 8px;
+      border-radius: 12px;
       margin-bottom: 8px;
+      border-left-width: 4px;
+      border-left-color: #3b6ef5;
     }
     .user-item:active {
       opacity: 0.7;
@@ -77,12 +80,15 @@ import { CoupleRequest } from '../models/CoupleRequest';
     .user-name {
       color: #101014;
       font-size: 16px;
+      font-weight: 500;
     }
     .request-item {
-      padding: 12px 16px;
+      padding: 16px;
       background-color: #e8f0ff;
-      border-radius: 8px;
+      border-radius: 12px;
       margin-bottom: 8px;
+      border-left-width: 4px;
+      border-left-color: #3b6ef5;
     }
     .request-item:active {
       opacity: 0.7;
@@ -90,7 +96,7 @@ import { CoupleRequest } from '../models/CoupleRequest';
     .request-name {
       color: #3b6ef5;
       font-size: 16px;
-      font-weight: 500;
+      font-weight: 600;
     }
     @media (prefers-color-scheme: dark) {
       .screen {
@@ -104,12 +110,14 @@ import { CoupleRequest } from '../models/CoupleRequest';
       }
       .user-item {
         background-color: #1f1f23;
+        border-left-color: #6fa3ff;
       }
       .user-name {
         color: #ffffff;
       }
       .request-item {
         background-color: #1a2847;
+        border-left-color: #6fa3ff;
       }
       .request-name {
         color: #6fa3ff;

@@ -1,5 +1,5 @@
 import { render, screen, userEvent } from '@ng-native/testing';
-import { expect, test, beforeEach, vi } from 'vitest';
+import { expect, test, beforeEach, vi, afterEach } from 'vitest';
 import { App } from './app.ts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -10,6 +10,8 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
+global.fetch = vi.fn();
+
 test('renders unregistered view when user is not registered', async () => {
   await render(App);
 
@@ -17,6 +19,11 @@ test('renders unregistered view when user is not registered', async () => {
 });
 
 test('calls checkUserStatus callback when user registers', async () => {
+  (global.fetch as any).mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ Name: 'testuser', UserId: '123' }),
+  });
+
   await render(App);
 
   const usernameInput = screen.getByDisplayValue('');
@@ -25,5 +32,6 @@ test('calls checkUserStatus callback when user registers', async () => {
   const registerButton = screen.getByRole('button', { name: 'Register' });
   await userEvent.setup().press(registerButton);
 
-  expect(AsyncStorage.setItem).toHaveBeenCalledWith('userIsRegistered', 'true');
+  expect(AsyncStorage.setItem).toHaveBeenCalledWith('userId', '123');
 });
+
