@@ -1,0 +1,32 @@
+{
+  "cli": {
+    "version": ">= 5.0.0"
+  },
+  "build": {
+    "preview": {
+      "ios": {
+        "simulator": false,
+        "distribution": "internal",
+        "resourceClass": "default"
+      },
+      "android": {
+        "distribution": "internal",
+        "resourceClass": "default"
+      }
+    },
+    "production": {
+      "ios": {
+        "simulator": false,
+        "distribution": "store",
+        "resourceClass": "default"
+      },
+      "android": {
+        "distribution": "store",
+        "resourceClass": "default"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

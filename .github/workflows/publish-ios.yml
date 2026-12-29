@@ -1,0 +1,86 @@
+name: Publish iOS App to Expo
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build type'
+        required: true
+        default: 'preview'
+        type: choice
+        options:
+          - preview
+          - production
+  push:
+    branches:
+      - main
+    paths:
+      - 'app.json'
+      - 'package.json'
+      - 'src/**'
+      - '.github/workflows/publish-ios.yml'
+  release:
+    types: [published]
+
+jobs:
+  publish-ios:
+    name: Build and Publish iOS
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup Expo
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build iOS app
+        run: |
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            BUILD_TYPE="${{ github.event.inputs.build_type }}"
+          elif [ "${{ github.event_name }}" == "release" ]; then
+            BUILD_TYPE="production"
+          else
+            BUILD_TYPE="preview"
+          fi
+          
+          npx eas build --platform ios --$BUILD_TYPE --wait
+
+      - name: Create GitHub Release (if production build from push)
+        if: github.event_name == 'push' && success()
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            dist/**/*.ipa
+          tag_name: ios-build-${{ github.run_id }}
+          body: |
+            iOS app build ${{ github.run_id }}
+            Branch: ${{ github.ref }}
+            Commit: ${{ github.sha }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Notify on failure
+        if: failure()
+        run: |
+          echo "❌ iOS build failed!"
+          echo "Workflow: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Notify on success
+        if: success()
+        run: |
+          echo "✅ iOS build published successfully!"
+          echo "Build ID: ${{ github.run_id }}"
