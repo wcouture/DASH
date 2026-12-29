@@ -57,7 +57,7 @@ jobs:
             BUILD_TYPE="preview"
           fi
           
-          npx eas build --platform ios --$BUILD_TYPE --wait
+          npx eas build --platform ios --${BUILD_TYPE} --wait
 
       - name: Create GitHub Release (if production build from push)
         if: github.event_name == 'push' && success()
