@@ -45,6 +45,7 @@ describe('TicTacToeComponent', () => {
   it('refreshes its state from the API', async () => {
     const component = new TicTacToeComponent(gameService, http);
     component.coupleId = 7;
+    component.gameId = 1;
     const remoteState = {
       board: ['X', null, null, null, 'O', null, null, null, null],
       currentPlayer: 'X' as const,
@@ -61,6 +62,7 @@ describe('TicTacToeComponent', () => {
   it('keeps the previous state when saving a move fails', async () => {
     const component = new TicTacToeComponent(gameService, http);
     component.coupleId = 7;
+    component.gameId = 1;
     component.userSymbol.set('X');
     const initialState = {
       board: Array(9).fill(null),

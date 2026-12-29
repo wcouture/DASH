@@ -1,7 +1,6 @@
 import { Component, OnInit, signal, Input, Output, EventEmitter } from '@angular/core';
 import { SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView } from '@ng-native/components';
 import { GameService } from '../services/GameService';
-import { GameRun } from '../models/Game';
 import { TicTacToeComponent } from './tictactoe';
 
 interface GameListItem {
@@ -53,6 +52,7 @@ interface GameListItem {
     @else if (currentView() === 'tictactoe') {
       <app-tictactoe 
         [coupleId]="coupleId"
+        [gameId]="selectedGameId()"
         (back)="currentView.set('list')"
       ></app-tictactoe>
     }
@@ -157,7 +157,7 @@ export class GameListComponent implements OnInit {
 
   games = signal<GameListItem[]>([
     {
-      id: 1,
+      id: 0,
       title: 'Tic Tac Toe',
       description: 'Classic Tic Tac Toe game',
       gameIdentifier: 'tic-tac-toe',
@@ -166,6 +166,7 @@ export class GameListComponent implements OnInit {
   ]);
 
   currentView = signal<'list' | 'tictactoe'>('list');
+  selectedGameId = signal<number | null>(null);
 
   constructor(private gameService: GameService) {}
 
@@ -177,10 +178,28 @@ export class GameListComponent implements OnInit {
     if (!this.coupleId) return;
 
     try {
-      await this.gameService.registerGame('Tic Tac Toe', 'Classic Tic Tac Toe game', 'tic-tac-toe');
+      const registeredGame = await this.gameService.registerGame(
+        'Tic Tac Toe',
+        'Classic Tic Tac Toe game',
+        'tic-tac-toe'
+      );
+
+      const registeredGames = this.games().map((game) =>
+        game.gameIdentifier === registeredGame.gameIdentifier
+          ? {
+              ...game,
+              id: registeredGame.gameId,
+              title: registeredGame.title,
+              description: registeredGame.description,
+            }
+          : game
+      );
 
       const updatedGames = await Promise.all(
-        this.games().map(async (game) => {
+        registeredGames.map(async (game) => {
+          if (game.id <= 0) {
+            return { ...game, hasActiveGame: false };
+          }
           const gameRun = await this.gameService.getGameRun(this.coupleId!, game.id);
           return {
             ...game,
@@ -196,23 +215,23 @@ export class GameListComponent implements OnInit {
   }
 
   async selectGame(game: GameListItem): Promise<void> {
-    if (game.id === 1) {
-      if (!this.coupleId) return;
+    if (!this.coupleId || game.id <= 0) return;
 
-      if (!game.hasActiveGame) {
-        try {
-          const gameRun = await this.gameService.startGame(this.coupleId, game.id);
-          if (!gameRun.isActive) return;
-          this.games.update((games) =>
-            games.map((item) => item.id === game.id ? { ...item, hasActiveGame: true } : item)
-          );
-        } catch (error) {
-          console.error('Error starting game:', error);
-          return;
-        }
+    if (!game.hasActiveGame) {
+      try {
+        const gameRun = await this.gameService.startGame(this.coupleId, game.id);
+        if (!gameRun.isActive) return;
+        this.games.update((games) =>
+          games.map((item) => item.id === game.id ? { ...item, hasActiveGame: true } : item)
+        );
+      } catch (error) {
+        console.error('Error starting game:', error);
+        return;
       }
-      this.currentView.set('tictactoe');
     }
+
+    this.selectedGameId.set(game.id);
+    this.currentView.set('tictactoe');
   }
 
   protected onBack(): void {

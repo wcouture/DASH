@@ -85,7 +85,7 @@ Base URL: `https://dash.willc-dev.net`
 
 ## Tic Tac Toe Game Logic
 
-- **Players**: X and O (assigned based on user ID parity)
+- **Players**: X and O (assigned by couple order: `User1Id` is X, `User2Id` is O)
 - **Board**: 3x3 grid with cells indexed 0-8
 - **Turn**: Alternates between players after valid moves
 - **Win Conditions**: Three in a row (horizontal, vertical, diagonal)

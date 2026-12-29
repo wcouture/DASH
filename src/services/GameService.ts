@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { GameRun } from '../models/Game';
+import { Game, GameRun } from '../models/Game';
 
 const API_URL = 'https://dash.willc-dev.net';
 
@@ -12,21 +12,37 @@ interface GameRunDto {
   GameState: string;
 }
 
+interface GameDto {
+  GameId?: number;
+  Title?: string;
+  Description?: string;
+  GameIdentifier?: string;
+  gameId?: number;
+  title?: string;
+  description?: string;
+  gameIdentifier?: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class GameService {
   constructor(private http: HttpClient) {}
 
-  async registerGame(title: string, description: string, gameId: string): Promise<void> {
+  async registerGame(title: string, description: string, gameId: string): Promise<Game> {
     return this.http
-      .post(`${API_URL}/game/register`, {
+      .post<GameDto>(`${API_URL}/game/register`, {
         title,
         description,
         gameId,
       })
       .toPromise()
-      .then(() => undefined);
+      .then((result) => {
+        if (!result) {
+          throw new Error('No response from server');
+        }
+        return this.normalizeGame(result, gameId, title, description);
+      });
   }
 
   async startGame(coupleId: number, gameId: number): Promise<GameRun> {
@@ -93,6 +109,20 @@ export class GameService {
       coupleId: result.CoupleId,
       isActive: result.IsActive,
       gameState: result.GameState,
+    };
+  }
+
+  private normalizeGame(
+    result: GameDto,
+    fallbackIdentifier: string,
+    fallbackTitle: string,
+    fallbackDescription: string
+  ): Game {
+    return {
+      gameId: result.GameId ?? result.gameId ?? 0,
+      title: result.Title ?? result.title ?? fallbackTitle,
+      description: result.Description ?? result.description ?? fallbackDescription,
+      gameIdentifier: result.GameIdentifier ?? result.gameIdentifier ?? fallbackIdentifier,
     };
   }
 }
