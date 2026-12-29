@@ -5,11 +5,16 @@ import { Game, GameRun } from '../models/Game';
 const API_URL = 'https://dash.willc-dev.net';
 
 interface GameRunDto {
-  GameRunId: number;
-  GameId: number;
-  CoupleId: number;
-  IsActive: boolean;
-  GameState: string;
+  gameRunId?: number;
+  gameId?: number;
+  coupleId?: number;
+  isActive?: boolean;
+  gameState?: string;
+  GameRunId?: number;
+  GameId?: number;
+  CoupleId?: number;
+  IsActive?: boolean;
+  GameState?: string;
 }
 
 interface GameDto {
@@ -65,11 +70,15 @@ export class GameService {
       const result = await this.http
         .get<GameRunDto>(`${API_URL}/game/${coupleId}/${gameId}`)
         .toPromise();
-      return result ? this.normalizeGameRun(result) : null;
+      if (!result) {
+        return null;
+      }
+      return this.normalizeGameRun(result);
     } catch (error) {
       if ((error as { status?: number }).status === 404) {
         return null;
       }
+      console.error('Error fetching game run:', error);
       throw error;
     }
   }
@@ -104,11 +113,11 @@ export class GameService {
 
   private normalizeGameRun(result: GameRunDto): GameRun {
     return {
-      gameRunId: result.GameRunId,
-      gameId: result.GameId,
-      coupleId: result.CoupleId,
-      isActive: result.IsActive,
-      gameState: result.GameState,
+      gameRunId: (result.gameRunId ?? result.GameRunId) as number,
+      gameId: (result.gameId ?? result.GameId) as number,
+      coupleId: (result.coupleId ?? result.CoupleId) as number,
+      isActive: (result.isActive ?? result.IsActive) as boolean,
+      gameState: (result.gameState ?? result.GameState) as string,
     };
   }
 
