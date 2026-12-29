@@ -25,7 +25,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
             @if (gameState()) {
               <view class="status">
                 @if (gameState()!.winner) {
-                  <text class="result-text">{{ gameState()!.winner === 'draw' ? "It's a Draw!" : gameState()!.winner + ' Wins!' }}</text>
+                  <text class="result-text">{{ gameState()!.winner === 'draw' ? "It" + "'s a Draw!" : gameState()!.winner + ' Wins!' }}</text>
                 }
                 @else {
                   <text class="current-player">Current Turn: {{ gameState()!.currentPlayer }}</text>
@@ -222,6 +222,7 @@ export class TicTacToeComponent implements OnInit, OnDestroy {
   gameState = signal<TicTacToeState | null>(null);
   userSymbol = signal<'X' | 'O' | null>(null);
   isSavingMove = signal(false);
+  lastSavedTimestamp = signal<number>(0);
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private gameService: GameService, private http: HttpClient) {}
@@ -245,11 +246,17 @@ export class TicTacToeComponent implements OnInit, OnDestroy {
       const gameRun = await this.gameService.getGameRun(this.coupleId, this.gameId);
 
       if (gameRun) {
-        const state = JSON.parse(gameRun.gameState) as TicTacToeState;
-        this.gameState.set(state);
-      } else {
-        this.initializeNewGame();
+        try {
+          const state = JSON.parse(gameRun.gameState) as TicTacToeState;
+          if (state && Array.isArray(state.board)) {
+            this.gameState.set(state);
+            return;
+          }
+        } catch (parseError) {
+          console.error('Invalid game state JSON:', parseError);
+        }
       }
+      this.initializeNewGame();
     } catch (error) {
       console.error('Error loading game state:', error);
     }
@@ -267,19 +274,23 @@ export class TicTacToeComponent implements OnInit, OnDestroy {
         });
     });
 
-    if (couple.User1Id === userId) {
+    if (couple.User1Id.toString() === userId) {
       this.userSymbol.set('X');
-    } else if (couple.User2Id === userId) {
+    } else if (couple.User2Id.toString() === userId) {
       this.userSymbol.set('O');
     }
   }
 
   private async refreshGameState(): Promise<void> {
-    if (!this.coupleId || !this.gameId) return;
+    if (!this.coupleId || !this.gameId || this.isSavingMove()) return;
 
     try {
       const serializedState = await this.gameService.getGameState(this.coupleId, this.gameId);
-      this.gameState.set(JSON.parse(serializedState) as TicTacToeState);
+      const refreshedState = JSON.parse(serializedState) as TicTacToeState;
+      
+      if (refreshedState && Array.isArray(refreshedState.board) && refreshedState.board.toString() !== this.gameState()?.board.toString()) {
+        this.gameState.set(refreshedState);
+      }
     } catch (error) {
       console.error('Error refreshing game state:', error);
     }
@@ -330,6 +341,7 @@ export class TicTacToeComponent implements OnInit, OnDestroy {
         this.gameState.set(newState);
       } catch (error) {
         console.error('Error saving game state:', error);
+        return;
       } finally {
         this.isSavingMove.set(false);
       }
@@ -339,13 +351,17 @@ export class TicTacToeComponent implements OnInit, OnDestroy {
   async resetGame(): Promise<void> {
     if (!this.coupleId || !this.gameId) return;
 
-    await this.gameService.endGame(this.coupleId, this.gameId);
-    await this.gameService.startGame(this.coupleId, this.gameId);
-    this.initializeNewGame();
+    try {
+      await this.gameService.endGame(this.coupleId, this.gameId);
+      await this.gameService.startGame(this.coupleId, this.gameId);
+      this.initializeNewGame();
+    } catch (error) {
+      console.error('Error resetting game:', error);
+    }
   }
 
-  private canMakeMove(state: TicTacToeState, index: number): boolean {
-    return !this.isSavingMove() && !state.winner && state.board[index] === null && state.currentPlayer === this.userSymbol();
+  canMakeMove(state: TicTacToeState, index: number): boolean {
+    return !this.isSavingMove() && !state.winner && state.board?.[index] === null && state.currentPlayer === this.userSymbol();
   }
 
   private checkWinner(board: (string | null)[]): string | null {

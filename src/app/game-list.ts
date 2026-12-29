@@ -157,7 +157,7 @@ export class GameListComponent implements OnInit {
 
   games = signal<GameListItem[]>([
     {
-      id: 0,
+      id: -1,
       title: 'Tic Tac Toe',
       description: 'Classic Tic Tac Toe game',
       gameIdentifier: 'tic-tac-toe',
@@ -200,11 +200,16 @@ export class GameListComponent implements OnInit {
           if (game.id <= 0) {
             return { ...game, hasActiveGame: false };
           }
-          const gameRun = await this.gameService.getGameRun(this.coupleId!, game.id);
-          return {
-            ...game,
-            hasActiveGame: gameRun !== null && gameRun.isActive,
-          };
+          try {
+            const gameRun = await this.gameService.getGameRun(this.coupleId!, game.id);
+            return {
+              ...game,
+              hasActiveGame: gameRun !== null && gameRun.isActive,
+            };
+          } catch (error) {
+            console.error(`Error checking game status for ${game.id}:`, error);
+            return { ...game, hasActiveGame: false };
+          }
         })
       );
 
@@ -220,7 +225,10 @@ export class GameListComponent implements OnInit {
     if (!game.hasActiveGame) {
       try {
         const gameRun = await this.gameService.startGame(this.coupleId, game.id);
-        if (!gameRun.isActive) return;
+        if (!gameRun?.isActive) {
+          console.error('Game creation failed or is not active');
+          return;
+        }
         this.games.update((games) =>
           games.map((item) => item.id === game.id ? { ...item, hasActiveGame: true } : item)
         );
