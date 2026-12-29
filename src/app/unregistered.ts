@@ -1,9 +1,9 @@
 import { Component, Output, EventEmitter, signal } from '@angular/core';
-import { Pressable, SafeAreaProvider, SafeAreaView, Text, TextInput, View } from '@ng-native/components';
+import { Pressable, SafeAreaProvider, SafeAreaView, Text, TextInput, View, Modal } from '@ng-native/components';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 @Component({
-  imports: [Pressable, SafeAreaProvider, SafeAreaView, Text, TextInput, View],
+  imports: [Pressable, SafeAreaProvider, SafeAreaView, Text, TextInput, View, Modal],
   selector: 'app-unregistered',
   template: `
     <safe-area-provider>
@@ -18,6 +18,28 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
           </pressable>
         </view>
       </safe-area-view>
+
+      <modal [visible]="showSuccessModal()" [transparent]="true" animationType="fade">
+        <view class="modal-overlay">
+          <view class="modal-content">
+            <text class="success-icon">✓</text>
+            <text class="modal-title">Registration Successful</text>
+            <view class="user-details">
+              <view class="detail-row">
+                <text class="detail-label">Name:</text>
+                <text class="detail-value">{{ registeredUserName() }}</text>
+              </view>
+              <view class="detail-row">
+                <text class="detail-label">ID:</text>
+                <text class="detail-value">{{ registeredUserId() }}</text>
+              </view>
+            </view>
+            <pressable (press)="closeModal()" accessibilityRole="button" class="modal-button">
+              <text class="modal-button-text">Continue</text>
+            </pressable>
+          </view>
+        </view>
+      </modal>
     </safe-area-provider>
   `,
   styles: `
@@ -74,10 +96,97 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
       color: #101014;
       background-color: #ffffff;
     }
+    .modal-overlay {
+      flex: 1;
+      background-color: rgba(0, 0, 0, 0.5);
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+    .modal-content {
+      background-color: #ffffff;
+      border-radius: 16px;
+      padding: 32px 24px;
+      gap: 16px;
+      align-items: center;
+    }
+    .success-icon {
+      font-size: 48px;
+      color: #34c759;
+      font-weight: 700;
+    }
+    .modal-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #101014;
+      text-align: center;
+    }
+    .user-details {
+      width: 100%;
+      gap: 12px;
+      margin: 16px 0;
+      background-color: #f5f5f7;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .detail-row {
+      flex-direction: row;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .detail-label {
+      color: #666666;
+      font-size: 14px;
+      font-weight: 500;
+      flex: 1;
+    }
+    .detail-value {
+      color: #101014;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: right;
+      flex: 1;
+    }
+    .modal-button {
+      background-color: #3b6ef5;
+      border-radius: 10px;
+      padding: 14px 32px;
+      width: 100%;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .modal-button-text {
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    @media (prefers-color-scheme: dark) {
+      .modal-overlay {
+        background-color: rgba(0, 0, 0, 0.7);
+      }
+      .modal-content {
+        background-color: #1f1f23;
+      }
+      .modal-title {
+        color: #ffffff;
+      }
+      .user-details {
+        background-color: #2f2f33;
+      }
+      .detail-label {
+        color: #999999;
+      }
+      .detail-value {
+        color: #ffffff;
+      }
+    }
   `,
 })
 export class UnregisteredView {
   protected readonly username = signal('');
+  protected readonly showSuccessModal = signal(false);
+  protected readonly registeredUserName = signal('');
+  protected readonly registeredUserId = signal('');
   @Output() userRegistered = new EventEmitter<void>();
 
   async registerUser() {    
@@ -102,8 +211,17 @@ export class UnregisteredView {
 
     if (response.ok) {
       const responseData = await response.json();
-      await AsyncStorage.setItem('userId', responseData.userId.toString());
-      this.userRegistered.emit();
+
+      await AsyncStorage.setItem('userId', responseData.UserId.toString());
+      this.registeredUserName.set(responseData.Name);
+      this.registeredUserId.set(responseData.UserId.toString());
+      this.showSuccessModal.set(true);
     }
+  }
+
+  closeModal() {
+    this.showSuccessModal.set(false);
+    this.username.set('');
+    this.userRegistered.emit();
   }
 }
