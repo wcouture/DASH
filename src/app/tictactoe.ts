@@ -1,7 +1,9 @@
-import { Component, Input, OnInit, signal, Output, EventEmitter } from '@angular/core';
+import { Component, Input, OnInit, OnDestroy, signal, Output, EventEmitter } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView } from '@ng-native/components';
 import { GameService } from '../services/GameService';
 import { TicTacToeState } from '../models/Game';
+import { Couple } from '../models/Couple';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 @Component({
@@ -23,7 +25,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
             @if (gameState()) {
               <view class="status">
                 @if (gameState()!.winner) {
-                  <text class="result-text">{{ gameState()!.winner === 'draw' ? 'It\'s a Draw!' : gameState()!.winner + ' Wins!' }}</text>
+                  <text class="result-text">{{ gameState()!.winner === 'draw' ? "It's a Draw!" : gameState()!.winner + ' Wins!' }}</text>
                 }
                 @else {
                   <text class="current-player">Current Turn: {{ gameState()!.currentPlayer }}</text>
@@ -34,9 +36,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
                 @for (index of [0, 1, 2, 3, 4, 5, 6, 7, 8]; track index) {
                   <pressable 
                     class="cell"
-                    [style]="{ opacity: !gameState()!.winner && (gameState()!.board[index] === null || gameState()!.board[index] === userSymbol()) ? 1 : 0.6 }"
+                    [style]="{ opacity: canMakeMove(gameState()!, index) ? 1 : 0.6 }"
                     (press)="makeMove(index)"
-                    [accessibilityState]="{ disabled: !!gameState()!.winner || gameState()!.board[index] !== null }"
+                    [accessibilityState]="{ disabled: !canMakeMove(gameState()!, index) }"
                     accessibilityRole="button"
                     [accessibilityLabel]="'Cell ' + index + ' ' + (gameState()!.board[index] || 'empty')"
                   >
@@ -128,7 +130,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
       justify-content: center;
     }
     .cell {
-      width: 32%;
+      width: 30%;
       aspect-ratio: 1;
       background-color: #ffffff;
       border-radius: 12px;
@@ -211,39 +213,75 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
   `,
   host: { style: 'flex: 1' },
 })
-export class TicTacToeComponent implements OnInit {
+export class TicTacToeComponent implements OnInit, OnDestroy {
   @Input() gameRunId: number | null = null;
   @Input() coupleId: number | null = null;
+  @Input() gameId: number | null = null;
   @Output() back = new EventEmitter<void>();
 
   gameState = signal<TicTacToeState | null>(null);
-  userSymbol = signal<'X' | 'O'>('X');
+  userSymbol = signal<'X' | 'O' | null>(null);
+  isSavingMove = signal(false);
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
 
-  constructor(private gameService: GameService) {}
+  constructor(private gameService: GameService, private http: HttpClient) {}
 
   ngOnInit(): void {
     this.loadGameState();
+    this.refreshTimer = setInterval(() => this.refreshGameState(), 5000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.refreshTimer) {
+      clearInterval(this.refreshTimer);
+    }
   }
 
   private async loadGameState(): Promise<void> {
-    if (!this.coupleId) return;
+    if (!this.coupleId || !this.gameId) return;
 
     try {
-      const ticTacToeGameId = 1;
-      const gameRun = await this.gameService.getGameRun(this.coupleId, ticTacToeGameId);
+      await this.loadUserSymbol();
+      const gameRun = await this.gameService.getGameRun(this.coupleId, this.gameId);
 
       if (gameRun) {
         const state = JSON.parse(gameRun.gameState) as TicTacToeState;
         this.gameState.set(state);
-        const userId = await AsyncStorage.getItem('userId');
-        const coupleId = await AsyncStorage.getItem('userCoupleId');
-        this.userSymbol.set((userId && parseInt(userId) % 2 === 0) ? 'O' : 'X');
       } else {
         this.initializeNewGame();
       }
     } catch (error) {
       console.error('Error loading game state:', error);
-      this.initializeNewGame();
+    }
+  }
+
+  private async loadUserSymbol(): Promise<void> {
+    const userId = await AsyncStorage.getItem('userId');
+    if (!userId || !this.coupleId) return;
+
+    const couple = await new Promise<Couple>((resolve, reject) => {
+      this.http.get<Couple>(`https://dash.willc-dev.net/couple?id=${this.coupleId}`)
+        .subscribe({
+          next: resolve,
+          error: reject,
+        });
+    });
+
+    if (couple.User1Id === userId) {
+      this.userSymbol.set('X');
+    } else if (couple.User2Id === userId) {
+      this.userSymbol.set('O');
+    }
+  }
+
+  private async refreshGameState(): Promise<void> {
+    if (!this.coupleId || !this.gameId) return;
+
+    try {
+      const serializedState = await this.gameService.getGameState(this.coupleId, this.gameId);
+      this.gameState.set(JSON.parse(serializedState) as TicTacToeState);
+    } catch (error) {
+      console.error('Error refreshing game state:', error);
     }
   }
 
@@ -263,11 +301,7 @@ export class TicTacToeComponent implements OnInit {
 
   async makeMove(index: number): Promise<void> {
     const state = this.gameState();
-    if (!state || state.winner || state.board[index] !== null) {
-      return;
-    }
-
-    if (state.currentPlayer !== this.userSymbol()) {
+    if (!state || !this.gameId || !this.canMakeMove(state, index)) {
       return;
     }
 
@@ -289,20 +323,29 @@ export class TicTacToeComponent implements OnInit {
       newState.gameOverReason = 'Board is full';
     }
 
-    this.gameState.set(newState);
-
     if (this.coupleId) {
-      await this.gameService.updateGameState(this.coupleId, 1, JSON.stringify(newState));
+      this.isSavingMove.set(true);
+      try {
+        await this.gameService.updateGameState(this.coupleId, this.gameId, JSON.stringify(newState));
+        this.gameState.set(newState);
+      } catch (error) {
+        console.error('Error saving game state:', error);
+      } finally {
+        this.isSavingMove.set(false);
+      }
     }
   }
 
   async resetGame(): Promise<void> {
-    if (!this.coupleId) return;
+    if (!this.coupleId || !this.gameId) return;
 
-    await this.gameService.endGame(this.coupleId, 1);
-    const ticTacToeGameId = 1;
-    await this.gameService.startGame(this.coupleId, ticTacToeGameId);
+    await this.gameService.endGame(this.coupleId, this.gameId);
+    await this.gameService.startGame(this.coupleId, this.gameId);
     this.initializeNewGame();
+  }
+
+  private canMakeMove(state: TicTacToeState, index: number): boolean {
+    return !this.isSavingMove() && !state.winner && state.board[index] === null && state.currentPlayer === this.userSymbol();
   }
 
   private checkWinner(board: (string | null)[]): string | null {

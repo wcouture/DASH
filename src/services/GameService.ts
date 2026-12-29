@@ -4,26 +4,50 @@ import { Game, GameRun } from '../models/Game';
 
 const API_URL = 'https://dash.willc-dev.net';
 
+interface GameRunDto {
+  GameRunId: number;
+  GameId: number;
+  CoupleId: number;
+  IsActive: boolean;
+  GameState: string;
+}
+
+interface GameDto {
+  GameId?: number;
+  Title?: string;
+  Description?: string;
+  GameIdentifier?: string;
+  gameId?: number;
+  title?: string;
+  description?: string;
+  gameIdentifier?: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class GameService {
   constructor(private http: HttpClient) {}
 
-  async registerGame(title: string, description: string, gameId: string): Promise<void> {
+  async registerGame(title: string, description: string, gameId: string): Promise<Game> {
     return this.http
-      .post(`${API_URL}/game/register`, {
+      .post<GameDto>(`${API_URL}/game/register`, {
         title,
         description,
         gameId,
       })
       .toPromise()
-      .then(() => undefined);
+      .then((result) => {
+        if (!result) {
+          throw new Error('No response from server');
+        }
+        return this.normalizeGame(result, gameId, title, description);
+      });
   }
 
   async startGame(coupleId: number, gameId: number): Promise<GameRun> {
     return this.http
-      .post<GameRun>(`${API_URL}/game/start`, {
+      .post<GameRunDto>(`${API_URL}/game/start`, {
         coupleId,
         gameId,
       })
@@ -32,18 +56,21 @@ export class GameService {
         if (!result) {
           throw new Error('No response from server');
         }
-        return result;
+        return this.normalizeGameRun(result);
       });
   }
 
   async getGameRun(coupleId: number, gameId: number): Promise<GameRun | null> {
     try {
-      return await this.http
-        .get<GameRun>(`${API_URL}/game/${coupleId}/${gameId}`)
-        .toPromise()
-        .then((result) => result || null);
+      const result = await this.http
+        .get<GameRunDto>(`${API_URL}/game/${coupleId}/${gameId}`)
+        .toPromise();
+      return result ? this.normalizeGameRun(result) : null;
     } catch (error) {
-      return null;
+      if ((error as { status?: number }).status === 404) {
+        return null;
+      }
+      throw error;
     }
   }
 
@@ -73,5 +100,29 @@ export class GameService {
       .delete(`${API_URL}/game/${coupleId}/${gameId}`)
       .toPromise()
       .then(() => undefined);
+  }
+
+  private normalizeGameRun(result: GameRunDto): GameRun {
+    return {
+      gameRunId: result.GameRunId,
+      gameId: result.GameId,
+      coupleId: result.CoupleId,
+      isActive: result.IsActive,
+      gameState: result.GameState,
+    };
+  }
+
+  private normalizeGame(
+    result: GameDto,
+    fallbackIdentifier: string,
+    fallbackTitle: string,
+    fallbackDescription: string
+  ): Game {
+    return {
+      gameId: result.GameId ?? result.gameId ?? 0,
+      title: result.Title ?? result.title ?? fallbackTitle,
+      description: result.Description ?? result.description ?? fallbackDescription,
+      gameIdentifier: result.GameIdentifier ?? result.gameIdentifier ?? fallbackIdentifier,
+    };
   }
 }
