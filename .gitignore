@@ -45,3 +45,11 @@ yarn-error.*
 # Written beside a reference screenshot when a device test's capture differs from it
 **/__screenshots__/**/*-actual.png
 **/__screenshots__/**/*-diff.png
+
+./.vs
+./.vs/*
+./.vs/**/*
+/.vs/slnx.sqlite
+/.vs/DASH/CopilotIndices/18.10.1207.43936
+/.vs/DASH.slnx
+/.vs
