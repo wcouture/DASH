@@ -106,14 +106,18 @@ Base URL: `https://dash.willc-dev.net`
 
 ## Battleship
 
-Player 1 deploys a randomly placed fleet, followed by Player 2. Take turns
-targeting squares until one fleet is sunk; the winner can start a rematch.
+Player 1 previews and can shuffle a randomly placed fleet before locking it in.
+Player 2 then sets up their fleet; locking it starts the battle with Player 1
+firing first. The result popup lets players review the boards, and the winner
+can start a rematch.
 
 ## Draw & Guess
 
-The drawing player reveals a prompt and paints on the canvas. Tap individual
-cells or enable Draw mode to drag; switch back to Scroll to move the page.
-The other player guesses the word, then starts the next round with roles swapped.
+The drawing player reveals a prompt and paints on a 16 × 16 canvas (active
+12 × 12 rounds keep their existing artwork and size). Tap cells or enable Draw
+mode to drag, and switch back to Scroll to move the page. Open More colors for
+the full 28-color palette. Both players see the result when the word is guessed;
+the guesser can start the next round with roles swapped.
 
 ## Testing
 

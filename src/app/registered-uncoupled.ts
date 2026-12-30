@@ -155,11 +155,11 @@ export class RegisteredUncoupledView implements OnInit, OnDestroy {
   ngOnInit(): void {
     void this.loadCurrentUserId().then(() => {
       if (this.destroyed) return;
-      this.loadUsers();
       const userId = this.currentUserId();
       if (userId) {
         this.subscriptions.add(this.polling.watch(() => this.checkCouple(userId)));
         this.subscriptions.add(this.polling.watch(() => this.loadCoupleRequests(userId)));
+        this.subscriptions.add(this.polling.watch(() => this.loadUsers(userId), 5000));
       } else {
         console.error('User ID not found in storage');
       }
@@ -220,16 +220,9 @@ export class RegisteredUncoupledView implements OnInit, OnDestroy {
     }
   }
 
-  private loadUsers(): void {
-    this.http
-      .get<User[]>(`${environment.apiUrl}/users`)
-      .subscribe({
-        next: (users) => {
-          const filtered = users.filter(u => u.userId.toString() !== this.currentUserId());
-          this.users.set(filtered);
-        },
-        error: (err) => console.error('Failed to fetch users:', err),
-      });
+  private loadUsers(userId: string): Observable<User[]> {
+    return this.http.get<User[]>(`${environment.apiUrl}/users`)
+      .pipe(tap((users) => this.users.set(users.filter(user => String(user.userId) !== userId))));
   }
 
   private loadCoupleRequests(userId: string): Observable<CoupleRequest[]> {

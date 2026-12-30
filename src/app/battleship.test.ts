@@ -1,4 +1,5 @@
 import { HttpClient } from '@angular/common/http';
+import { render, screen, userEvent } from '@ng-native/testing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +24,10 @@ describe('BattleshipComponent', () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValue(id);
     await c.refresh();
   };
+  const deploy = (c: BattleshipComponent) => {
+    c.shuffleFleet();
+    return c.deploy();
+  };
 
   beforeEach(() => {
     json = '{}';
@@ -44,14 +49,27 @@ describe('BattleshipComponent', () => {
     expect(one.player()).toBe(1);
     expect(two.player()).toBe(2);
     expect(two.canDeploy()).toBe(false);
-    await two.deploy();
+    await deploy(two);
     expect(game.updateGameState).not.toHaveBeenCalled();
+    expect(one.stageLabel()).toBe('01 / FLEET SETUP');
     await one.deploy();
+    expect(game.updateGameState).not.toHaveBeenCalled();
+    one.shuffleFleet();
+    const preview = one.draftFleet();
+    expect(preview).not.toBeNull();
+    expect(one.stageLabel()).toBe('02 / CONFIRM YOUR FLEET');
+    expect(game.updateGameState).not.toHaveBeenCalled();
+    expect(one.canFire(0)).toBe(false);
+    await one.deploy();
+    expect(one.myFleet()).toEqual(preview);
+    expect(one.stageLabel()).toBe('02 / FLEET LOCKED');
     expect(one.myFleet()?.ships.map(ship => ship.length)).toEqual([5, 4, 3, 3, 2]);
     expect(new Set(one.myFleet()!.ships.flat()).size).toBe(17);
     await two.refresh();
-    await two.deploy();
+    await deploy(two);
     await one.refresh();
+    expect(one.stageLabel()).toBe('03 / BATTLE');
+    expect(one.statusDetail()).toContain('first shot');
     expect(one.canFire(0)).toBe(true);
     expect(two.canFire(0)).toBe(false);
 
@@ -93,9 +111,9 @@ describe('BattleshipComponent', () => {
     const one = component(), two = component();
     await loadAs(one, '1');
     await loadAs(two, '2');
-    await one.deploy();
+    await deploy(one);
     await two.refresh();
-    await two.deploy();
+    await deploy(two);
     await one.refresh();
     const occupied = two.myFleet()!.ships[0][0];
     expect(one.targetLabel(occupied)).toContain('unknown');
@@ -104,13 +122,38 @@ describe('BattleshipComponent', () => {
     expect(one.targetLabel(occupied)).toContain('hit');
   });
 
+  it('shows a defeat popup to the losing player without offering a rematch action', async () => {
+    const one = component(), two = component();
+    await loadAs(one, '1');
+    await deploy(one);
+    await loadAs(two, '2');
+    await deploy(two);
+    const state = two.gameState()!;
+    const defeated = two.myFleet()!;
+    json = JSON.stringify({
+      ...state,
+      fleets: [state.fleets[0], { ...defeated, shots: defeated.ships.flat() }],
+      winner: 1,
+      revision: state.revision + 1,
+    });
+    await render(BattleshipComponent, {
+      componentProperties: { coupleId: 7, gameId: 3 },
+      providers: [{ provide: GameService, useValue: game }, { provide: HttpClient, useValue: http }],
+    });
+    expect(await screen.findByRole('header', { name: 'Fleet lost' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start a rematch' })).toBeNull();
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Review board' }));
+    expect(screen.queryByRole('header', { name: 'Fleet lost' })).toBeNull();
+    expect(screen.getByText('Your waters')).toBeTruthy();
+  });
+
   it('ignores polling responses started before a write and older later snapshots', async () => {
     const c = component();
     await loadAs(c, '1');
     let resolve!: (value: ReturnType<typeof run>) => void;
     vi.mocked(game.getGameRun).mockReturnValueOnce(new Promise(r => { resolve = r; }));
     const pending = c.refresh();
-    await c.deploy();
+    await deploy(c);
     resolve(run('{}'));
     await pending;
     expect(c.myFleet()).not.toBeNull();
@@ -123,11 +166,11 @@ describe('BattleshipComponent', () => {
     json = ' {  } ';
     const one = component(), two = component();
     await loadAs(one, '1');
-    await one.deploy();
+    await deploy(one);
     expect(game.updateGameState).toHaveBeenLastCalledWith(7, 3, expect.any(String), ' {  } ');
     const firstSave = json;
     await loadAs(two, '2');
-    await two.deploy();
+    await deploy(two);
     expect(game.updateGameState).toHaveBeenLastCalledWith(7, 3, expect.any(String), firstSave);
     await one.refresh();
     const beforeShot = json;
@@ -139,9 +182,9 @@ describe('BattleshipComponent', () => {
     const first = component(), stale = component();
     await loadAs(first, '1');
     await loadAs(stale, '1');
-    await first.deploy();
+    await deploy(first);
     const winnerJson = json;
-    await stale.deploy();
+    await deploy(stale);
     expect(game.updateGameState).toHaveBeenLastCalledWith(7, 3, expect.any(String), '{}');
     expect(json).toBe(winnerJson);
     expect(stale.gameState()).toEqual(first.gameState());
@@ -156,9 +199,9 @@ describe('BattleshipComponent', () => {
     const first = component(), partner = component(), stale = component();
     await loadAs(first, '1');
     await loadAs(partner, '2');
-    await first.deploy();
+    await deploy(first);
     await partner.refresh();
-    await partner.deploy();
+    await deploy(partner);
     await first.refresh();
     await loadAs(stale, '1');
     await first.fire(0);
@@ -179,9 +222,9 @@ describe('BattleshipComponent', () => {
     const first = component(), stale = component();
     await loadAs(first, '1');
     await loadAs(stale, '1');
-    await first.deploy();
+    await deploy(first);
     vi.mocked(game.getGameRun).mockRejectedValueOnce(new Error('offline'));
-    await stale.deploy();
+    await deploy(stale);
     expect(stale.conflictNotice()).toContain('not saved');
     expect(stale.error()).toContain('Could not load');
     expect(stale.canDeploy()).toBe(false);
@@ -194,10 +237,10 @@ describe('BattleshipComponent', () => {
     const first = component(), stale = component();
     await loadAs(first, '1');
     await loadAs(stale, '1');
-    await first.deploy();
+    await deploy(first);
     let resolve!: (value: ReturnType<typeof run>) => void;
     vi.mocked(game.getGameRun).mockReturnValueOnce(new Promise(r => { resolve = r; }));
-    const pending = stale.deploy();
+    const pending = deploy(stale);
     await vi.waitFor(() => expect(stale.error()).toContain('Refreshing'));
     expect(stale.canDeploy()).toBe(false);
     resolve(run(json));
@@ -209,7 +252,7 @@ describe('BattleshipComponent', () => {
   it('reconciles a conflict even when the authoritative game has an older revision', async () => {
     const c = component();
     await loadAs(c, '1');
-    await c.deploy();
+    await deploy(c);
     expect(c.gameState()?.revision).toBe(1);
     const state = c.gameState()!;
     const finished = { ...state, fleets: [state.fleets[0], state.fleets[0]], winner: 1 as const };
@@ -220,7 +263,7 @@ describe('BattleshipComponent', () => {
     expect(c.conflictNotice()).toContain('not saved');
     expect(c.gameState()?.revision).toBe(0);
     expect(c.gameState()?.fleets).toEqual([null, null]);
-    await c.deploy();
+    await deploy(c);
     expect(game.updateGameState).toHaveBeenLastCalledWith(7, 3, expect.any(String), ' { } ');
   });
 
@@ -233,12 +276,12 @@ describe('BattleshipComponent', () => {
     await c.refresh();
     expect(c.error()).toBeNull();
     vi.mocked(game.updateGameState).mockRejectedValueOnce(new Error('offline'));
-    await c.deploy();
+    await deploy(c);
     expect(c.myFleet()).toBeNull();
     expect(c.error()).toContain('Could not confirm');
     expect(c.canDeploy()).toBe(false);
     await c.refresh();
-    await c.deploy();
+    await deploy(c);
     expect(c.myFleet()).not.toBeNull();
     expect(c.error()).toBeNull();
   });
@@ -250,7 +293,7 @@ describe('BattleshipComponent', () => {
       json = state;
       throw new Error('response lost');
     });
-    await c.deploy();
+    await deploy(c);
     expect(c.myFleet()).toBeNull();
     expect(c.canDeploy()).toBe(false);
     await c.refresh();

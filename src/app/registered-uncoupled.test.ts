@@ -178,6 +178,7 @@ test('refreshes incoming requests while the uncoupled view remains open', async 
     }
     return of(new HttpResponse({ body: request.url.endsWith('/request/1') ? requests : [] }));
   });
+
   const view = new RegisteredUncoupledView(new HttpClient({ handle }), new PollingService(), new SoundService());
   await initialize(view);
   expect(view.coupleRequests()).toEqual([]);
@@ -188,4 +189,31 @@ test('refreshes incoming requests while the uncoupled view remains open', async 
   const calls = handle.mock.calls.length;
   vi.advanceTimersByTime(1000);
   expect(handle).toHaveBeenCalledTimes(calls);
+});
+
+test('refreshes the user list, filters the current user, and cancels pending refreshes', async () => {
+  const me = { userId: 1, name: 'Me' };
+  const alex = { userId: 2, name: 'Alex' };
+  const pending = new Subject<HttpEvent<unknown>>();
+  const users = vi.fn()
+    .mockReturnValueOnce(of(new HttpResponse({ body: [me] })))
+    .mockReturnValueOnce(of(new HttpResponse({ body: [me, alex] })))
+    .mockReturnValue(pending);
+  const handle = vi.fn((request: HttpRequest<unknown>) => {
+    if (request.url.endsWith('/couple/find/1')) return throwError(() => new HttpErrorResponse({ status: 404 }));
+    return request.url.endsWith('/users') ? users() : of(new HttpResponse({ body: [] }));
+  });
+  const view = new RegisteredUncoupledView(new HttpClient({ handle }), new PollingService(), new SoundService());
+  await initialize(view);
+  expect(users).toHaveBeenCalledOnce();
+  expect(view.users()).toEqual([]);
+  vi.advanceTimersByTime(5000);
+  expect(view.users()).toEqual([alex]);
+  vi.advanceTimersByTime(10000);
+  expect(users).toHaveBeenCalledTimes(3);
+  view.ngOnDestroy();
+  pending.next(new HttpResponse({ body: [] }));
+  vi.advanceTimersByTime(5000);
+  expect(view.users()).toEqual([alex]);
+  expect(users).toHaveBeenCalledTimes(3);
 });

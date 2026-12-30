@@ -13,7 +13,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 
 const drawing = () => ({
   version: 1, round: 1, drawer: 1 as const, phase: 'drawing' as const,
-  word: 'apple', pixels: Array(144).fill(''),
+  word: 'apple', pixels: Array(256).fill(''),
 });
 const run = (gameState: string) => ({ gameRunId: 1, gameId: 3, coupleId: 7, isActive: true, gameState });
 const refresh = (component: DrawGuessComponent) =>
@@ -55,13 +55,13 @@ describe('DrawGuessComponent', () => {
     const word = drawer.state()!.word;
     drawer.paint(0);
     drawer.ink.set('rose');
-    drawer.paint(13);
+    drawer.paint(17);
     await settle();
 
     vi.mocked(AsyncStorage.getItem).mockResolvedValue('2');
     const guesser = component();
     await refresh(guesser);
-    expect(guesser.state()?.pixels.slice(0, 14)).toEqual(['indigo', ...Array(12).fill(''), 'rose']);
+    expect(guesser.state()?.pixels.slice(0, 18)).toEqual(['indigo', ...Array(16).fill(''), 'rose']);
     guesser.paint(1);
     expect(guesser.state()?.pixels[1]).toBe('');
     guesser.guess.set('wrong');
@@ -141,14 +141,16 @@ describe('DrawGuessComponent', () => {
     await userEvent.setup().press(screen.getByRole('button', { name: 'Enable drag drawing' }));
     expect(screen.getByText('✦  Draw mode on · scrolling paused')).toBeTruthy();
     expect(screen.getByTestId('game-scroll').props['scrollEnabled']).toBe(false);
-    await fireEvent.layout(screen.getByTestId('drawing-canvas'), { width: 120, height: 120 });
-    const cell = screen.getByRole('button', { name: 'Canvas row 1, column 1, blank' });
-    await fireEvent(cell, 'touchStart', { pageX: 105, pageY: 205, locationX: 5, locationY: 5, identifier: 1 });
-    await fireEvent(cell, 'touchMove', { pageX: 145, pageY: 245, identifier: 1 });
-    await fireEvent(cell, 'touchEnd', { pageX: 145, pageY: 245, identifier: 1 });
+    const canvas = screen.getByTestId('drawing-canvas');
+    await fireEvent.layout(canvas, { width: 160, height: 160 });
+    await fireEvent(canvas, 'touchStart', { pageX: 105, pageY: 205, locationX: 5, locationY: 5, identifier: 1 });
+    await fireEvent(canvas, 'touchMove', { pageX: 145, pageY: 245, identifier: 1 });
+    expect(games.updateGameState).not.toHaveBeenCalled();
+    await fireEvent(canvas, 'touchEnd', { pageX: 145, pageY: 245, identifier: 1 });
     await settle();
     const pixels = JSON.parse(shared).pixels;
-    expect([0, 13, 26, 39, 52].map(index => pixels[index])).toEqual(Array(5).fill('indigo'));
+    expect([0, 17, 34, 51, 68].map(index => pixels[index])).toEqual(Array(5).fill('indigo'));
+    expect(games.updateGameState).toHaveBeenCalledOnce();
     await userEvent.setup().press(screen.getByRole('button', { name: 'Enable scrolling' }));
     expect(screen.getByTestId('game-scroll').props['scrollEnabled']).toBe(true);
     await userEvent.setup().press(screen.getByRole('button', { name: 'Canvas row 1, column 2, blank' }));
@@ -275,16 +277,51 @@ describe('DrawGuessComponent', () => {
     });
     await screen.findByText('Draw this: apple');
     await userEvent.setup().press(screen.getByRole('button', { name: 'Enable drag drawing' }));
-    await fireEvent.layout(screen.getByTestId('drawing-canvas'), { width: 120, height: 120 });
-    const cell = screen.getByRole('button', { name: 'Canvas row 1, column 1, blank' });
-    await fireEvent(cell, 'touchStart', { pageX: 5, pageY: 5, locationX: 5, locationY: 5, identifier: 1 });
-    await fireEvent(cell, 'touchMove', { pageX: 55, pageY: 5, identifier: 2 });
-    await fireEvent(cell, 'touchMove', { pageX: 140, pageY: 5, identifier: 1 });
-    await fireEvent(cell, 'touchMove', { pageX: 55, pageY: 5, identifier: 1 });
-    await fireEvent(cell, 'touchCancel', { identifier: 1 });
-    await fireEvent(cell, 'touchMove', { pageX: 75, pageY: 5, identifier: 1 });
+    const canvas = screen.getByTestId('drawing-canvas');
+    await fireEvent.layout(canvas, { width: 160, height: 160 });
+    await fireEvent(canvas, 'touchStart', { pageX: 5, pageY: 5, locationX: 5, locationY: 5, identifier: 1 });
+    await fireEvent(canvas, 'touchMove', { pageX: 55, pageY: 5, identifier: 2 });
+    await fireEvent(canvas, 'touchMove', { pageX: 180, pageY: 5, identifier: 1 });
+    await fireEvent(canvas, 'touchMove', { pageX: 55, pageY: 5, identifier: 1 });
+    await fireEvent(canvas, 'touchCancel', { identifier: 1 });
+    await fireEvent(canvas, 'touchMove', { pageX: 75, pageY: 5, identifier: 1 });
     await settle();
     expect(JSON.parse(shared).pixels.slice(0, 8)).toEqual(['indigo', '', '', '', '', 'indigo', '', '']);
+  });
+
+  it('expands the palette and keeps the chosen ink when collapsed, even on a legacy canvas', async () => {
+    shared = JSON.stringify({ ...drawing(), pixels: Array(144).fill('') });
+    await render(DrawGuessComponent, {
+      componentProperties: { coupleId: 7, gameId: 3 },
+      providers: [{ provide: GameService, useValue: games }, { provide: HttpClient, useValue: http }],
+    });
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole('button', { name: 'More colors' }));
+    expect(screen.getAllByRole('button', { name: / ink$/ })).toHaveLength(28);
+    await user.press(screen.getByRole('button', { name: 'emerald ink' }));
+    await user.press(screen.getByRole('button', { name: 'Fewer colors' }));
+    expect(screen.queryByRole('button', { name: 'navy ink' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'emerald ink' }).props['accessibilityState']).toMatchObject({ selected: true });
+    await user.press(screen.getByRole('button', { name: 'Canvas row 12, column 12, blank' }));
+    expect(JSON.parse(shared).pixels).toHaveLength(144);
+    expect(JSON.parse(shared).pixels[143]).toBe('emerald');
+  });
+
+  it('shows the confirmed guess result and starts the next round from the popup', async () => {
+    shared = JSON.stringify(drawing());
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue('2');
+    await render(DrawGuessComponent, {
+      componentProperties: { coupleId: 7, gameId: 3 },
+      providers: [{ provide: GameService, useValue: games }, { provide: HttpClient, useValue: http }],
+    });
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Your guess'), 'apple');
+    await user.press(screen.getByRole('button', { name: 'Submit guess' }));
+    expect(await screen.findByText('You guessed it!')).toBeTruthy();
+    await user.press(screen.getByRole('button', { name: 'Next round', exact: true }));
+    expect(await screen.findByText('Ready to create?')).toBeTruthy();
+    expect(screen.queryByText('You guessed it!')).toBeNull();
+    expect(JSON.parse(shared)).toMatchObject({ round: 2, drawer: 2, phase: 'setup' });
   });
 
   it('keeps unsaved changes for retry and blocks polling from replacing them', async () => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpClient } from '@angular/common/http';
+import { render, screen, userEvent } from '@ng-native/testing';
 import { of } from 'rxjs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TicTacToeComponent } from './tictactoe';
@@ -145,5 +146,27 @@ describe('TicTacToeComponent', () => {
     expect(component.gameState()?.currentPlayer).toBe('X');
     expect(component.userSymbol()).toBe('X');
     component.ngOnDestroy();
+  });
+
+  it('shows a live result once per match and lets the player review the board', async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue('1');
+    const active = { board: ['X', 'X', null, 'O', 'O', null, null, null, null], currentPlayer: 'X', winner: null };
+    const won = { ...active, board: ['X', 'X', 'X', 'O', 'O', null, null, null, null], winner: 'X' };
+    const draw = { ...active, board: ['X', 'O', 'X', 'X', 'O', 'O', 'O', 'X', 'X'], winner: 'draw' };
+    const run = { gameRunId: 1, gameId: 1, coupleId: 7, isActive: true };
+    vi.mocked(gameService.getGameRun).mockResolvedValue({ ...run, gameState: JSON.stringify(active) });
+    await render(TicTacToeComponent, {
+      componentProperties: { coupleId: 7, gameId: 1 },
+      providers: [{ provide: GameService, useValue: gameService }, { provide: HttpClient, useValue: http }],
+    });
+    await screen.findByText('Current Turn: X');
+    vi.mocked(gameService.getGameRun).mockResolvedValue({ ...run, gameState: JSON.stringify(won) });
+    expect(await screen.findByText('You won!')).toBeTruthy();
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Review board' }));
+    const refreshCount = vi.mocked(gameService.getGameRun).mock.calls.length;
+    await vi.waitFor(() => expect(gameService.getGameRun).toHaveBeenCalledTimes(refreshCount + 1));
+    expect(screen.queryByText('You won!')).toBeNull();
+    vi.mocked(gameService.getGameRun).mockResolvedValue({ ...run, gameRunId: 2, gameState: JSON.stringify(draw) });
+    expect(await screen.findByText('It’s a draw!')).toBeTruthy();
   });
 });

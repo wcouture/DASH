@@ -9,9 +9,10 @@ import { environment } from '../environment';
 import { PollingService } from '../services/PollingService';
 import { Subscription } from 'rxjs';
 import { SoundFeedbackDirective } from '../services/SoundService';
+import { GameResultComponent } from './game-result';
 
 @Component({
-  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, SoundFeedbackDirective],
+  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, SoundFeedbackDirective, GameResultComponent],
   selector: 'app-tictactoe',
   template: `
     <safe-area-provider>
@@ -74,6 +75,12 @@ import { SoundFeedbackDirective } from '../services/SoundService';
             }
           </view>
         </scroll-view>
+        @if (gameState()?.winner; as winner) {
+          <app-game-result [resultKey]="resultRunId()"
+            [title]="winner === 'draw' ? 'It’s a draw!' : winner === userSymbol() ? 'You won!' : 'Your partner won!'"
+            [detail]="winner === 'draw' ? 'The board filled up without a winning line.' : winner + ' made three in a row.'"
+            actionLabel="New game" [actionDisabled]="isSavingMove()" (action)="resetGame()" />
+        }
       </safe-area-view>
     </safe-area-provider>
   `,
@@ -128,6 +135,7 @@ export class TicTacToeComponent implements OnInit, OnDestroy {
 
   gameState = signal<TicTacToeState | null>(null);
   userSymbol = signal<'X' | 'O' | null>(null);
+  protected readonly resultRunId = signal(0);
   isSavingMove = signal(false);
   lastSavedTimestamp = signal<number>(0);
   private refreshSubscription: Subscription | null = null;
@@ -161,6 +169,7 @@ export class TicTacToeComponent implements OnInit, OnDestroy {
       if (this.destroyed) return false;
 
       if (gameRun) {
+        this.resultRunId.set(gameRun.gameRunId);
         try {
           const state = JSON.parse(gameRun.gameState) as TicTacToeState;
           if (state && Array.isArray(state.board)) {
@@ -207,6 +216,7 @@ export class TicTacToeComponent implements OnInit, OnDestroy {
       const gameRun = await this.gameService.getGameRun(this.coupleId, this.gameId);
       if (this.destroyed || this.isSavingMove() || revision !== this.revision) return;
       if (!gameRun) return;
+      this.resultRunId.set(gameRun.gameRunId);
       const refreshedState = JSON.parse(gameRun.gameState) as TicTacToeState;
 
       if (refreshedState && Array.isArray(refreshedState.board)) {

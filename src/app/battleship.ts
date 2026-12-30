@@ -8,6 +8,7 @@ import { Couple } from '../models/Couple';
 import { GameService } from '../services/GameService';
 import { PollingService } from '../services/PollingService';
 import { SoundFeedbackDirective } from '../services/SoundService';
+import { GameResultComponent } from './game-result';
 
 type Player = 1 | 2;
 interface Fleet { ships: number[][]; shots: number[]; }
@@ -80,7 +81,7 @@ function parseState(json: string): BattleshipState {
 
 @Component({
   selector: 'app-battleship',
-  imports: [SafeAreaProvider, SafeAreaView, ScrollView, View, Text, Pressable, SoundFeedbackDirective],
+  imports: [SafeAreaProvider, SafeAreaView, ScrollView, View, Text, Pressable, SoundFeedbackDirective, GameResultComponent],
   host: { style: 'flex: 1' },
   template: `
     <safe-area-provider>
@@ -115,24 +116,21 @@ function parseState(json: string): BattleshipState {
               @if (!error()) { <text class="loading">Preparing your game…</text> }
             } @else {
               <view class="status">
-                <text class="status-label">MISSION STATUS</text>
+                <text class="status-label">{{ stageLabel() }}</text>
                 <text class="status-title">{{ statusTitle() }}</text>
                 <text class="status-detail">{{ statusDetail() }}</text>
               </view>
-              @if (!gameState()!.fleets[0] || !gameState()!.fleets[1]) {
-                @if (canDeploy()) {
-                  <pressable appSound class="primary" (press)="deploy()" accessibilityRole="button" accessibilityLabel="Deploy a random fleet" [accessibilityState]="{ disabled: saving() }">
-                    <text class="primary-text">{{ saving() ? 'Deploying…' : 'Deploy my fleet' }}</text>
-                  </pressable>
-                }
+              @if (!myFleet() && !draftFleet() && canDeploy()) {
                 <view class="briefing">
-                  <text class="section-title">Your fleet</text>
-                  <text class="section-detail">Five ships · 17 spaces · random placement</text>
-                  <text class="section-detail">Player 1 deploys first, then Player 2. Your ships are hidden on your partner’s board, but the shared game data is not secret.</text>
+                  <text class="section-title">Prepare your fleet</text>
+                  <text class="section-detail">Preview a random layout of five ships. Shuffle until you like it, then lock it in.</text>
+                  <pressable appSound class="primary" (press)="shuffleFleet()" accessibilityRole="button">
+                    <text class="primary-text">Preview my fleet</text>
+                  </pressable>
                 </view>
               }
-              @if (myFleet(); as fleet) {
-                @if (opponentFleet()) {
+              @if (myFleet() ?? draftFleet(); as fleet) {
+                @if (myFleet() && opponentFleet()) {
                   <view class="board-card">
                     <view class="board-header"><view><text class="section-title">Target waters</text><text class="section-detail">Tap a square to fire</text></view><text class="board-tag">ATTACK</text></view>
                     <view class="board">
@@ -148,7 +146,7 @@ function parseState(json: string): BattleshipState {
                   </view>
                 }
                 <view class="board-card">
-                  <view class="board-header"><view><text class="section-title">Your waters</text><text class="section-detail">Your fleet and incoming shots</text></view><text class="board-tag">DEFEND</text></view>
+                  <view class="board-header"><view><text class="section-title">{{ myFleet() ? 'Your waters' : 'Fleet preview' }}</text><text class="section-detail">{{ myFleet() ? 'Your fleet and incoming shots' : 'Five ships · 17 spaces' }}</text></view><text class="board-tag">{{ myFleet() ? 'DEFEND' : 'SETUP' }}</text></view>
                   <view class="board">
                     @for (cell of cells; track cell) {
                       <view class="cell" [class.ship]="hasShip(fleet, cell)" [class.hit]="isHit(fleet, cell)" [class.miss]="isMiss(fleet, cell)" [accessibilityLabel]="ownLabel(cell)">
@@ -157,14 +155,28 @@ function parseState(json: string): BattleshipState {
                     }
                   </view>
                   <text class="legend">■ SHIP     × HIT     • MISS</text>
+                  @if (!myFleet()) {
+                    <pressable appSound class="secondary" (press)="shuffleFleet()" accessibilityRole="button" [disabled]="!canDeploy()">
+                      <text class="board-tag">Shuffle ships</text>
+                    </pressable>
+                    <pressable appSound class="primary" (press)="deploy()" accessibilityRole="button" [disabled]="!canDeploy()">
+                      <text class="primary-text">{{ saving() ? 'Locking in…' : player() === 2 ? 'Lock fleet & start battle' : 'Lock fleet & wait' }}</text>
+                    </pressable>
+                  }
                 </view>
               }
-              @if (gameState()!.winner === player()) {
+              @if (gameState()!.winner && gameState()!.winner === player()) {
                 <pressable appSound class="primary" (press)="reset()" accessibilityRole="button" accessibilityLabel="Start a new game" [accessibilityState]="{ disabled: saving() }"><text class="primary-text">{{ saving() ? 'Starting…' : 'Play again' }}</text></pressable>
               }
             }
           </view>
         </scroll-view>
+        @if (gameState()?.winner; as winner) {
+          <app-game-result [resultKey]="gameState()!.revision" badge="BATTLE COMPLETE"
+            [title]="statusTitle()" [detail]="statusDetail()"
+            [actionLabel]="winner === player() ? 'Start a rematch' : ''"
+            [actionDisabled]="saving() || !!error()" (action)="reset()" />
+        }
       </safe-area-view>
     </safe-area-provider>
   `,
@@ -200,6 +212,7 @@ function parseState(json: string): BattleshipState {
     .legend { color: #78829c; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; margin-top: 6px; }
     .primary, .retry { background-color: #505bd0; border-radius: 16px; padding: 17px; align-items: center; }
     .primary-text, .retry-text { color: #ffffff; font-size: 15px; font-weight: 800; }
+    .secondary { padding: 12px; align-items: center; }
     .primary:active, .retry:active, .back:active { opacity: 0.8; transform: scale(0.98); }
     .primary, .retry, .back, .cell { transition: transform 140ms ease, opacity 140ms ease; }
     .notice { background-color: #fff1f1; }
@@ -232,6 +245,7 @@ export class BattleshipComponent implements OnInit, OnDestroy {
   @Output() back = new EventEmitter<void>();
   readonly cells = Array.from({ length: 100 }, (_, i) => i);
   readonly gameState = signal<BattleshipState | null>(null);
+  readonly draftFleet = signal<Fleet | null>(null);
   readonly player = signal<Player | null>(null);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
@@ -271,6 +285,7 @@ export class BattleshipComponent implements OnInit, OnDestroy {
       const current = this.gameState();
       if (!current || this.needsReconciliation || state.revision >= current.revision) {
         this.gameState.set(state);
+        if (this.myFleet()) this.draftFleet.set(null);
         this.observedGameState = run.gameState;
         this.needsReconciliation = false;
       }
@@ -296,7 +311,7 @@ export class BattleshipComponent implements OnInit, OnDestroy {
     return `${this.coordinate(cell)}, ${fleet && this.isHit(fleet, cell) ? 'hit' : fleet && this.isMiss(fleet, cell) ? 'miss' : 'unknown'}`;
   }
   ownLabel(cell: number): string {
-    const fleet = this.myFleet();
+    const fleet = this.myFleet() ?? this.draftFleet();
     return `${this.coordinate(cell)}, ${fleet && this.isHit(fleet, cell) ? 'ship hit' : fleet && this.isMiss(fleet, cell) ? 'miss' : fleet && this.hasShip(fleet, cell) ? 'ship' : 'water'}`;
   }
   canDeploy(): boolean {
@@ -308,26 +323,44 @@ export class BattleshipComponent implements OnInit, OnDestroy {
     return !!state && !!p && !!this.myFleet() && !!fleet && !state.winner && !this.saving() && !this.error() &&
       state.turn === p && Number.isInteger(cell) && cell >= 0 && cell < 100 && !fleet.shots.includes(cell);
   }
+  stageLabel(): string {
+    const state = this.gameState();
+    if (state?.winner) return 'BATTLE COMPLETE';
+    if (this.myFleet() && this.opponentFleet()) return '03 / BATTLE';
+    if (this.myFleet()) return '02 / FLEET LOCKED';
+    if (this.draftFleet()) return '02 / CONFIRM YOUR FLEET';
+    return '01 / FLEET SETUP';
+  }
   statusTitle(): string {
     const s = this.gameState(), p = this.player();
     if (!s || !p) return 'Preparing your game';
     if (s.winner) return s.winner === p ? 'Victory is yours' : 'Fleet lost';
-    if (!s.fleets[0] || !s.fleets[1]) return this.canDeploy() ? 'Ready to deploy?' : 'Waiting for deployment';
+    if (this.myFleet() && !this.opponentFleet()) return 'Fleet locked in';
+    if (this.draftFleet()) return 'Review your layout';
+    if (!s.fleets[0] && p === 2) return 'Waiting for your partner';
+    if (!this.myFleet()) return 'Set up your board';
     return s.turn === p ? 'Your turn to fire' : 'Your partner’s turn';
   }
   statusDetail(): string {
     const s = this.gameState(), p = this.player();
     if (!s || !p) return '';
     if (s.winner) return s.winner === p ? 'You sank every ship. Start a rematch when ready.' : 'Your partner won. They can start the next game.';
-    if (!s.fleets[0]) return p === 1 ? 'Deploy a randomly arranged fleet to begin.' : 'Player 1 deploys first. You are up next.';
-    if (!s.fleets[1]) return p === 2 ? 'Deploy your fleet to begin the battle.' : 'Player 2 is preparing their fleet.';
-    return s.turn === p ? 'Choose an untried square in target waters.' : 'Watch your waters while your partner chooses a target.';
+    if (this.myFleet() && !this.opponentFleet()) return 'Your partner is setting up. You get the first shot once they lock in.';
+    if (this.draftFleet()) return p === 2 ? 'Lock in this layout to start the battle. Player 1 fires first.' : 'Lock in this layout so your partner can set up next.';
+    if (!this.myFleet()) return p === 2 && !s.fleets[0] ? 'You can set up after Player 1 locks in their fleet.' : 'Arrange your ships before the first shot.';
+    const starting = s.fleets.every(fleet => fleet?.shots.length === 0);
+    return s.turn === p
+      ? starting ? 'Both fleets are ready. Choose a square to fire the first shot.' : 'Choose an untried square in target waters.'
+      : starting ? 'Both fleets are ready. Your partner fires first.' : 'Watch your waters while your partner chooses a target.';
+  }
+  shuffleFleet(): void {
+    if (this.canDeploy()) this.draftFleet.set(randomFleet());
   }
   async deploy(): Promise<void> {
-    const state = this.gameState(), p = this.player();
-    if (!state || !p || !this.canDeploy()) return;
+    const state = this.gameState(), p = this.player(), draft = this.draftFleet();
+    if (!state || !p || !draft || !this.canDeploy()) return;
     const fleets: [Fleet | null, Fleet | null] = [...state.fleets];
-    fleets[p - 1] = randomFleet();
+    fleets[p - 1] = draft;
     await this.save({ ...state, fleets, revision: state.revision + 1 });
   }
   async fire(cell: number): Promise<void> {
@@ -354,6 +387,7 @@ export class BattleshipComponent implements OnInit, OnDestroy {
       await this.gameService.updateGameState(this.coupleId, this.gameId, nextGameState, this.observedGameState);
       if (!this.destroyed) {
         this.gameState.set(state);
+        if (this.myFleet()) this.draftFleet.set(null);
         this.observedGameState = nextGameState;
         this.error.set(null);
       }
