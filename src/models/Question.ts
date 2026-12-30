@@ -1,15 +1,14 @@
 export interface Question {
-  QuestionId: string;
-  Text: string;
-  CreatedAt: string;
+  questionId: number;
+  text: string;
+  date: string;
 }
 
 export interface QuestionAnswer {
-  AnswerId: string;
-  QuestionId: string;
-  UserId: string;
-  Answer: string;
-  AnsweredAt: string;
+  answerId: number;
+  questionId: number;
+  userId: number;
+  text: string;
 }
 
 export interface QuestionWithAnswers extends Question {

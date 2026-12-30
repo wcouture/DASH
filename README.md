@@ -14,6 +14,16 @@ npm run typecheck
 release build or a native module Expo Go does not include needs a development build
 (`npx expo run:ios`).
 
+## API configuration
+
+Set `apiUrl` in `src/environment.ts` to the backend root URL, without a trailing slash.
+The value is bundled with the app and loaded at startup for all API requests. Restart Metro
+after changing it during development, and rebuild the app to change it in a release.
+
+On startup, the app compares the version in `app.json` with the version saved on the device.
+If it has changed (or no version was saved), the saved user and couple IDs are cleared and
+the user must register again.
+
 To run tests inside the app, on real native views, run the `ios` or `android` Vitest project,
 which starts Metro, builds the app and opens it on a simulator or emulator itself
 (`src/app/app.device.ts` is the example):

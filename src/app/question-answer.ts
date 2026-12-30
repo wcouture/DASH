@@ -1,16 +1,22 @@
-import { Component, OnInit, signal, Input } from '@angular/core';
+import { Component, OnDestroy, OnInit, signal, Input } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { View, Text, Pressable, ScrollView, TextInput } from '@ng-native/components';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QuestionWithAnswers, QuestionAnswer } from '../models/Question';
+import { environment } from '../environment';
+import { PollingService } from '../services/PollingService';
+import { firstValueFrom, Subscription } from 'rxjs';
+import { SoundFeedbackDirective } from '../services/SoundService';
 
 @Component({
-  imports: [View, Text, Pressable, ScrollView, TextInput],
+  imports: [View, Text, Pressable, ScrollView, TextInput, SoundFeedbackDirective],
   selector: 'app-question-answer',
   template: `
     <view class="screen">
       <view class="header">
-        <text class="header-title">{{ questionValue()?.Text }}</text>
+        <text class="eyebrow">A MOMENT TO CONNECT</text>
+        <text class="header-title">{{ questionValue()?.text }}</text>
+        <text class="header-hint">Take your time. There is no wrong answer.</text>
       </view>
       
       <scroll-view class="content-scroll">
@@ -19,8 +25,8 @@ import { QuestionWithAnswers, QuestionAnswer } from '../models/Question';
           @if (partnerAnswer()) {
             <view class="answer-section">
               <text class="answer-label">{{ partnerName }}'s Answer</text>
-              <view [style]="getPartnerAnswerStyle()">
-                <text [style]="getAnswerTextStyle()">{{ getDisplayedPartnerAnswer() }}</text>
+              <view class="answer-box" [class.locked]="!currentUserAnswer()">
+                <text class="answer-text">{{ getDisplayedPartnerAnswer() }}</text>
               </view>
             </view>
           }
@@ -30,7 +36,7 @@ import { QuestionWithAnswers, QuestionAnswer } from '../models/Question';
             <text class="answer-label">Your Answer</text>
             @if (currentUserAnswer()) {
               <view class="answer-box">
-                <text class="answer-text">{{ currentUserAnswer()!.Answer }}</text>
+                <text class="answer-text">{{ currentUserAnswer()!.text }}</text>
               </view>
             } @else {
               <view>
@@ -41,8 +47,9 @@ import { QuestionWithAnswers, QuestionAnswer } from '../models/Question';
                   multiline
                   numberOfLines="4"
                   class="text-input"
+                  accessibilityLabel="Your answer"
                 />
-                <pressable class="submit-button" (press)="submitAnswer()">
+                <pressable appSound class="submit-button" (press)="submitAnswer()" accessibilityRole="button" accessibilityLabel="Submit answer">
                   <text class="submit-button-text">Submit Answer</text>
                 </pressable>
               </view>
@@ -56,183 +63,96 @@ import { QuestionWithAnswers, QuestionAnswer } from '../models/Question';
     :host {
       flex: 1;
     }
-    .screen {
-      flex: 1;
-      background-color: #f5f5f7;
-    }
-    .header {
-      background-color: #ffffff;
-      padding: 16px;
-      border-bottom-width: 1px;
-      border-bottom-color: #e5e5ea;
-    }
-    .header-title {
-      color: #101014;
-      font-size: 18px;
-      font-weight: 600;
-    }
-    .content-scroll {
-      flex: 1;
-    }
-    .content {
-      padding: 16px;
-      gap: 16px;
-    }
-    .answer-section {
-      background-color: #ffffff;
-      border-radius: 8px;
-      padding: 16px;
-      gap: 8px;
-    }
-    .answer-label {
-      color: #666666;
-      font-size: 12px;
-      font-weight: 500;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    .answer-box {
-      background-color: #f5f5f7;
-      border-radius: 8px;
-      padding: 12px;
-      min-height: 100px;
-    }
-    .answer-text {
-      color: #101014;
-      font-size: 16px;
-      line-height: 1.5;
-    }
-    .blurred-text {
-      color: transparent;
-      background-color: rgba(0, 0, 0, 0.1);
-      border-radius: 4px;
-      text-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-    }
-    .answer-input-section {
-      background-color: #ffffff;
-      border-radius: 8px;
-      padding: 16px;
-      gap: 12px;
-    }
-    .text-input {
-      border-width: 1px;
-      border-color: #e5e5ea;
-      border-radius: 6px;
-      padding: 12px;
-      font-size: 16px;
-      color: #101014;
-      min-height: 120px;
-      text-align-vertical: top;
-    }
-    .submit-button {
-      background-color: #007aff;
-      border-radius: 8px;
-      padding: 12px;
-      align-items: center;
-      margin-top: 8px;
-    }
-    .submit-button-text {
-      color: #ffffff;
-      font-size: 16px;
-      font-weight: 600;
-    }
+    .screen { flex: 1; background-color: #f3f5fb; }
+    .header { padding: 32px 22px 24px; gap: 10px; }
+    .eyebrow { color: #5963bf; font-size: 11px; font-weight: 700; letter-spacing: 1.3px; }
+    .header-title { color: #171e36; font-size: 27px; font-weight: 700; line-height: 34px; }
+    .header-hint { color: #66708a; font-size: 14px; line-height: 21px; }
+    .content-scroll { flex: 1; }
+    .content { padding: 0 20px 28px; gap: 14px; }
+    .answer-section, .answer-input-section { background-color: #ffffff; border-radius: 22px; border-width: 1px; border-color: #e2e7f2; padding: 20px; gap: 12px; }
+    .answer-label { color: #5963bf; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+    .answer-box { background-color: #f1f3fa; border-radius: 15px; padding: 16px; min-height: 100px; }
+    .answer-box.locked { background-color: #edf0fb; }
+    .answer-text { color: #26304c; font-size: 16px; line-height: 24px; }
+    .text-input { background-color: #f6f7fc; border-width: 1px; border-color: #dce2f1; border-radius: 15px; padding: 16px; font-size: 16px; color: #1a2240; min-height: 120px; text-align-vertical: top; }
+    .text-input::placeholder { color: #727c96; }
+    .text-input:focus { border-color: #6672df; }
+    .submit-button { background-color: #505bd0; border-radius: 15px; padding: 16px; align-items: center; margin-top: 12px; transition: transform 140ms ease, opacity 140ms ease; }
+    .submit-button:active { transform: scale(0.98); opacity: 0.85; }
+    .submit-button-text { color: #ffffff; font-size: 16px; font-weight: 700; }
     @media (prefers-color-scheme: dark) {
-      .screen {
-        background-color: #101014;
-      }
-      .header {
-        background-color: #1f1f23;
-        border-bottom-color: #3f3f43;
-      }
-      .header-title {
-        color: #ffffff;
-      }
-      .answer-section {
-        background-color: #1f1f23;
-      }
-      .answer-label {
-        color: #999999;
-      }
-      .answer-box {
-        background-color: #2f2f33;
-      }
-      .answer-text {
-        color: #ffffff;
-      }
-      .answer-input-section {
-        background-color: #1f1f23;
-      }
-      .text-input {
-        background-color: #2f2f33;
-        border-color: #3f3f43;
-        color: #ffffff;
-      }
-      .edit-button {
-        background-color: #2f2f33;
-      }
+      .screen { background-color: #0d1020; }
+      .header-title { color: #f3f5ff; }
+      .eyebrow, .answer-label { color: #aab4ff; }
+      .header-hint { color: #a4aec7; }
+      .answer-section, .answer-input-section { background-color: #171d32; border-color: #2a3451; }
+      .answer-box, .answer-box.locked, .text-input { background-color: #222b44; }
+      .answer-text, .text-input { color: #eef1ff; }
+      .text-input { border-color: #394563; }
+      .text-input::placeholder { color: #a4aec7; }
+      .text-input:focus { border-color: #aab4ff; }
     }
+    @media (prefers-reduced-motion: reduce) { .submit-button { transition: none; } .submit-button:active { transform: none; } }
   `,
 })
-export class QuestionAnswerView implements OnInit {
+export class QuestionAnswerView implements OnInit, OnDestroy {
   @Input() set question(value: QuestionWithAnswers | null) {
     this.questionValue.set(value);
   }
   
   @Input() coupleId: string | null = null;
   @Input() partnerName: string = '';
+  @Input() partnerId: number | null = null;
 
   questionValue = signal<QuestionWithAnswers | null>(null);
   answerText = signal<string>('');
   currentUserAnswer = signal<QuestionAnswer | null>(null);
   partnerAnswer = signal<QuestionAnswer | null>(null);
   private currentUserId: string | null = null;
+  private refreshSubscription: Subscription | null = null;
+  private destroyed = false;
+  private revision = 0;
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private polling: PollingService) {}
 
   ngOnInit(): void {
-    this.loadAnswers();
+    this.refreshSubscription = this.polling.watch(() => this.loadAnswers(), 5000);
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.refreshSubscription?.unsubscribe();
   }
 
   private async loadAnswers(): Promise<void> {
+    const revision = this.revision;
     try {
       this.currentUserId = await AsyncStorage.getItem('userId');
       if (!this.currentUserId || !this.questionValue()) {
         return;
       }
 
-      const questionId = this.questionValue()!.QuestionId;
+      const questionId = this.questionValue()!.questionId;
       
       // Fetch all answers for this question
       const answers = await this.fetchAnswers(questionId);
+      if (this.destroyed || revision !== this.revision || this.questionValue()?.questionId !== questionId) return;
       
       // Split answers between current user and partner
-      answers.forEach(answer => {
-        if (answer.UserId === this.currentUserId) {
-          this.currentUserAnswer.set(answer);
-          this.answerText.set(answer.Answer);
-        } else {
-          this.partnerAnswer.set(answer);
-        }
-      });
+      const currentAnswer = answers.find(answer => answer.userId.toString() === this.currentUserId) ?? null;
+      this.currentUserAnswer.set(currentAnswer);
+      this.partnerAnswer.set(answers.find(answer => answer.userId === this.partnerId) ?? null);
+      if (currentAnswer) this.answerText.set(currentAnswer.text);
     } catch (err) {
       console.error('Error loading answers:', err);
     }
   }
 
-  private fetchAnswers(questionId: string): Promise<QuestionAnswer[]> {
-    return new Promise((resolve) => {
-      this.http
-        .get<QuestionAnswer[]>(
-          `https://dash.willc-dev.net/question/${questionId}/answers`
-        )
-        .subscribe({
-          next: (answers) => resolve(answers || []),
-          error: (err) => {
-            console.error('Failed to fetch answers:', err);
-            resolve([]);
-          },
-        });
-    });
+  private fetchAnswers(questionId: number): Promise<QuestionAnswer[]> {
+    return firstValueFrom(this.http.get<QuestionAnswer[]>(
+      `${environment.apiUrl}/question/${questionId}/answers`
+    ));
   }
 
   async submitAnswer(): Promise<void> {
@@ -241,30 +161,11 @@ export class QuestionAnswerView implements OnInit {
     }
 
     try {
-      const payload = {
-        QuestionId: this.questionValue()!.QuestionId,
-        UserId: this.currentUserId,
-        Answer: this.answerText(),
-      };
-
-      const endpoint = `https://dash.willc-dev.net/question/${this.questionValue()!.QuestionId}/answer`;
-
-      const response = await new Promise<QuestionAnswer>((resolve) => {
-        this.http.post<QuestionAnswer>(endpoint, payload).subscribe({
-          next: (answer) => {
-            resolve(answer);
-          },
-          error: (err) => {
-            console.error('Failed to submit answer:', err);
-            resolve(null as unknown as QuestionAnswer);
-          },
-        });
-      });
-
-      if (response) {
-        this.currentUserAnswer.set(response);
-        this.answerText.set('');
-      }
+      const params = new URLSearchParams({ userId: this.currentUserId, text: this.answerText() });
+      const endpoint = `${environment.apiUrl}/question/${this.questionValue()!.questionId}/answer?${params}`;
+      await firstValueFrom(this.http.post<void>(endpoint, null));
+      this.revision++;
+      await this.loadAnswers();
     } catch (err) {
       console.error('Error submitting answer:', err);
     }
@@ -309,6 +210,6 @@ export class QuestionAnswerView implements OnInit {
     if (!this.currentUserAnswer() || !this.partnerAnswer()) {
       return 'Answer is hidden until you answer this question.';
     }
-    return this.partnerAnswer()!.Answer;
+    return this.partnerAnswer()!.text;
   }
 }

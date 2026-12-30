@@ -9,7 +9,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     projects: [
-      { plugins: [ngNative()], test: { name: 'node' } },
+      { plugins: [ngNative()], test: { name: 'node', setupFiles: ['src/test-setup.ts'] } },
       { plugins: [deviceTests({ platform: 'ios' })] },
       { plugins: [deviceTests({ platform: 'android' })] },
     ],

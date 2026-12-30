@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, EventEmitter, OnDestroy, OnInit, Output, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import {
   View,
@@ -9,9 +9,12 @@ import {
   SafeAreaProvider,
 } from '@ng-native/components';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { QuestionWithAnswers, Question } from '../models/Question';
+import { QuestionWithAnswers, Question, QuestionAnswer } from '../models/Question';
 import { Couple } from '../models/Couple';
-import { User } from '../models/User';
+import { environment } from '../environment';
+import { PollingService } from '../services/PollingService';
+import { firstValueFrom, Subscription } from 'rxjs';
+import { SoundFeedbackDirective } from '../services/SoundService';
 
 interface QuestionListItem {
   slot: string;
@@ -26,13 +29,16 @@ interface QuestionListItem {
     Text,
     Pressable,
     ScrollView,
+    SoundFeedbackDirective,
   ],
   selector: 'app-question-list',
   template: `
     <safe-area-provider>
       <safe-area-view class="screen">
         <view class="header">
+          <text class="eyebrow">A MOMENT TO CONNECT</text>
           <text class="header-title">Daily Questions</text>
+          <text class="header-intro">Little questions. Meaningful conversations.</text>
           <text class="header-subtitle">{{ questionsCount() }} questions available</text>
         </view>
 
@@ -48,14 +54,15 @@ interface QuestionListItem {
               </view>
             } @else {
               @for (item of questions(); track item.slot) {
-                <pressable
+                <pressable appSound
                   class="question-card"
                   (press)="selectQuestion(item.question)"
                   accessibilityRole="button"
-                  [accessibilityLabel]="'Question: ' + item.question.Text"
+                  [accessibilityLabel]="'Question: ' + item.question.text"
                 >
                   <view class="question-content">
-                    <text class="question-text">{{ item.question.Text }}</text>
+                    <text class="card-eyebrow">A QUESTION FOR YOU</text>
+                    <text class="question-text">{{ item.question.text }}</text>
                     <view class="question-footer">
                       <text class="question-status">
                         @if (hasUserAnswered(item.question)) {
@@ -82,149 +89,64 @@ interface QuestionListItem {
     :host {
       flex: 1;
     }
-    .screen {
-      flex: 1;
-      background-color: #f5f5f7;
-    }
-    .header {
-      background-color: #ffffff;
-      padding: 16px;
-      border-bottom-width: 1px;
-      border-bottom-color: #e5e5ea;
-      gap: 4px;
-    }
-    .header-title {
-      color: #101014;
-      font-size: 28px;
-      font-weight: 700;
-    }
-    .header-subtitle {
-      color: #666666;
-      font-size: 14px;
-      font-weight: 400;
-    }
-    .list-container {
-      flex: 1;
-    }
-    .questions-list {
-      padding: 12px;
-      gap: 12px;
-    }
-    .loading-container {
-      justify-content: center;
-      align-items: center;
-      padding: 32px;
-    }
-    .loading-text {
-      color: #666666;
-      font-size: 16px;
-    }
-    .empty-container {
-      justify-content: center;
-      align-items: center;
-      padding: 32px;
-    }
-    .empty-text {
-      color: #666666;
-      font-size: 16px;
-    }
-    .question-card {
-      background-color: #ffffff;
-      border-radius: 12px;
-      padding: 16px;
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      border-width: 1px;
-      border-color: #e5e5ea;
-    }
-    .question-content {
-      flex: 1;
-      gap: 8px;
-    }
-    .question-text {
-      color: #101014;
-      font-size: 16px;
-      font-weight: 600;
-      line-height: 1.4;
-    }
-    .question-footer {
-      flex-direction: row;
-      gap: 12px;
-      align-items: center;
-    }
-    .question-status {
-      color: #007aff;
-      font-size: 12px;
-      font-weight: 500;
-    }
-    .partner-answered {
-      color: #34c759;
-      font-size: 12px;
-      font-weight: 500;
-      background-color: #f0f8f5;
-      padding-horizontal: 8px;
-      padding-vertical: 4px;
-      border-radius: 6px;
-    }
-    .card-arrow {
-      color: #c7c7cc;
-      font-size: 24px;
-      margin-left: 12px;
-    }
+    .screen { flex: 1; background-color: #f3f5fb; }
+    .header { padding: 32px 22px 22px; gap: 9px; animation: enter-view 360ms ease-out; }
+    @keyframes enter-view { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0px); } }
+    .eyebrow, .card-eyebrow { color: #5963bf; font-size: 11px; font-weight: 700; letter-spacing: 1.3px; }
+    .header-title { color: #171e36; font-size: 32px; font-weight: 700; }
+    .header-intro { color: #66708a; font-size: 15px; line-height: 22px; }
+    .header-subtitle { color: #727c96; font-size: 12px; font-weight: 700; margin-top: 12px; }
+    .list-container { flex: 1; }
+    .questions-list { padding: 0 20px 24px; gap: 12px; }
+    .loading-container, .empty-container { justify-content: center; align-items: center; padding: 32px; }
+    .loading-text, .empty-text { color: #66708a; font-size: 16px; }
+    .question-card { background-color: #ffffff; border-radius: 22px; padding: 20px; flex-direction: row; align-items: center; justify-content: space-between; border-width: 1px; border-color: #e2e7f2; transition: transform 160ms ease, opacity 160ms ease; }
+    .question-card:active { transform: scale(0.98); opacity: 0.88; }
+    .question-content { flex: 1; gap: 10px; }
+    .card-eyebrow { font-size: 10px; }
+    .question-text { color: #1a2240; font-size: 18px; font-weight: 700; line-height: 25px; }
+    .question-footer { flex-direction: row; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 5px; }
+    .question-status { color: #4f59bd; font-size: 12px; font-weight: 700; background-color: #edf0ff; padding: 7px 9px; border-radius: 12px; }
+    .partner-answered { color: #237a61; font-size: 12px; font-weight: 700; background-color: #e8f5f0; padding: 7px 9px; border-radius: 12px; }
+    .card-arrow { color: #6975ca; font-size: 26px; margin-left: 12px; }
     @media (prefers-color-scheme: dark) {
-      .screen {
-        background-color: #101014;
-      }
-      .header {
-        background-color: #1f1f23;
-        border-bottom-color: #3f3f43;
-      }
-      .header-title {
-        color: #ffffff;
-      }
-      .header-subtitle {
-        color: #999999;
-      }
-      .loading-text {
-        color: #999999;
-      }
-      .empty-text {
-        color: #999999;
-      }
-      .question-card {
-        background-color: #1f1f23;
-        border-color: #3f3f43;
-      }
-      .question-text {
-        color: #ffffff;
-      }
-      .partner-answered {
-        background-color: rgba(52, 199, 89, 0.1);
-      }
-      .card-arrow {
-        color: #666666;
-      }
+      .screen { background-color: #0d1020; }
+      .header-title, .question-text { color: #f3f5ff; }
+      .eyebrow, .card-eyebrow, .card-arrow { color: #aab4ff; }
+      .header-intro, .header-subtitle, .loading-text, .empty-text { color: #a4aec7; }
+      .question-card { background-color: #171d32; border-color: #2a3451; }
+      .question-status { color: #c0c8ff; background-color: #29335c; }
+      .partner-answered { color: #a0e2c9; background-color: #173c38; }
     }
+    @media (prefers-reduced-motion: reduce) { .question-card { transition: none; } .question-card:active { transform: none; } .header { animation: none; } }
   `,
 })
-export class QuestionListView implements OnInit {
+export class QuestionListView implements OnInit, OnDestroy {
+  @Output() questionSelected = new EventEmitter<QuestionWithAnswers>();
   questions = signal<QuestionListItem[]>([]);
   questionsCount = signal(0);
   isLoading = signal(false);
   private currentUserId: string | null = null;
   private coupleId: string | null = null;
-  private partnerAnsweredQuestions = new Set<string>();
+  private partnerAnsweredQuestions = new Set<number>();
+  private refreshSubscription: Subscription | null = null;
+  private destroyed = false;
+  private loaded = false;
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private polling: PollingService) {}
 
   ngOnInit(): void {
-    this.loadQuestions();
+    this.refreshSubscription = this.polling.watch(() => this.loadQuestions(), 5000);
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.refreshSubscription?.unsubscribe();
   }
 
   private async loadQuestions(): Promise<void> {
     try {
-      this.isLoading.set(true);
+      if (!this.loaded) this.isLoading.set(true);
       this.currentUserId = await AsyncStorage.getItem('userId');
       this.coupleId = await AsyncStorage.getItem('userCoupleId');
 
@@ -234,30 +156,38 @@ export class QuestionListView implements OnInit {
         return;
       }
 
-      const couple = await this.fetchCouple(this.coupleId);
+      const couple = await this.fetchCouple(this.currentUserId);
       if (!couple) {
         this.isLoading.set(false);
         return;
       }
 
-      const questionsList = await this.fetchQuestions(this.coupleId);
+      const questionsList = await this.fetchQuestions();
+      const partnerId = couple.user1Id.toString() === this.currentUserId ? couple.user2Id : couple.user1Id;
       
       // For each question, check if partner has answered
+      const questionsWithAnswers: QuestionWithAnswers[] = [];
+      const partnerAnsweredQuestions = new Set<number>();
       for (const question of questionsList) {
-        const answers = await this.fetchAnswers(question.QuestionId);
-        const partnerAnswered = answers.some(a => a.UserId !== this.currentUserId);
+        if (this.destroyed) return;
+        const answers = await this.fetchAnswers(question.questionId);
+        const partnerAnswered = answers.some(a => a.userId === partnerId);
         if (partnerAnswered) {
-          this.partnerAnsweredQuestions.add(question.QuestionId);
+          partnerAnsweredQuestions.add(question.questionId);
         }
+        questionsWithAnswers.push({ ...question, answers });
       }
 
-      const items: QuestionListItem[] = questionsList.map((q, index) => ({
+      const items: QuestionListItem[] = questionsWithAnswers.map((q, index) => ({
         slot: `question-${index}`,
         question: q,
       }));
 
+      if (this.destroyed) return;
+      this.partnerAnsweredQuestions = partnerAnsweredQuestions;
       this.questions.set(items);
       this.questionsCount.set(items.length);
+      this.loaded = true;
     } catch (err) {
       console.error('Error loading questions:', err);
     } finally {
@@ -265,58 +195,27 @@ export class QuestionListView implements OnInit {
     }
   }
 
-  private fetchCouple(coupleId: string): Promise<Couple | null> {
-    return new Promise((resolve) => {
-      this.http
-        .get<Couple>(`https://dash.willc-dev.net/couple?id=${coupleId}`)
-        .subscribe({
-          next: (couple) => resolve(couple),
-          error: (err) => {
-            console.error('Failed to fetch couple:', err);
-            resolve(null);
-          },
-        });
-    });
+  private fetchCouple(userId: string): Promise<Couple | null> {
+    return firstValueFrom(this.http.get<Couple>(`${environment.apiUrl}/couple/${userId}`));
   }
 
-  private fetchQuestions(coupleId: string): Promise<Question[]> {
-    return new Promise((resolve) => {
-      this.http
-        .get<Question[]>(`https://dash.willc-dev.net/couple/${coupleId}/questions`)
-        .subscribe({
-          next: (questions) => resolve(questions || []),
-          error: (err) => {
-            console.error('Failed to fetch questions:', err);
-            resolve([]);
-          },
-        });
-    });
+  private fetchQuestions(): Promise<Question[]> {
+    return firstValueFrom(this.http.get<Question[]>(`${environment.apiUrl}/questions`));
   }
 
-  private fetchAnswers(questionId: string): Promise<any[]> {
-    return new Promise((resolve) => {
-      this.http
-        .get<any[]>(`https://dash.willc-dev.net/question/${questionId}/answers`)
-        .subscribe({
-          next: (answers) => resolve(answers || []),
-          error: (err) => {
-            console.error('Failed to fetch answers:', err);
-            resolve([]);
-          },
-        });
-    });
+  private fetchAnswers(questionId: number): Promise<QuestionAnswer[]> {
+    return firstValueFrom(this.http.get<QuestionAnswer[]>(`${environment.apiUrl}/question/${questionId}/answers`));
   }
 
   hasUserAnswered(question: QuestionWithAnswers): boolean {
-    return question.answers?.some(a => a.UserId === this.currentUserId) ?? false;
+    return question.answers?.some(a => a.userId.toString() === this.currentUserId) ?? false;
   }
 
   hasPartnerAnswered(question: QuestionWithAnswers): boolean {
-    return this.partnerAnsweredQuestions.has(question.QuestionId);
+    return this.partnerAnsweredQuestions.has(question.questionId);
   }
 
   selectQuestion(question: QuestionWithAnswers): void {
-    // This will be handled by the parent component via event emitter
-    console.log('Selected question:', question);
+    this.questionSelected.emit(question);
   }
 }

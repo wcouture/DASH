@@ -1,5 +1,7 @@
 # DASH App - Daily Questions Feature Implementation Guide
 
+This is an earlier design; its API examples are outdated. See [API_CONTRACT.md](API_CONTRACT.md) for the current API.
+
 ## Summary
 
 I've successfully implemented the daily questions feature for the DASH couples app. The implementation allows couples to:

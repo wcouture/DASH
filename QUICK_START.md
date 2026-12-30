@@ -1,5 +1,7 @@
 # Daily Questions Feature - Quick Start Guide
 
+This is an earlier design; its API examples are outdated. See [API_CONTRACT.md](API_CONTRACT.md) for the current API.
+
 ## What Was Implemented
 
 A complete daily questions feature for the DASH couples app with:

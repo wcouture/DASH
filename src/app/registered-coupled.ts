@@ -1,6 +1,6 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { SafeAreaProvider, SafeAreaView, Text, View, Pressable } from '@ng-native/components';
+import { SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView } from '@ng-native/components';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Couple } from '../models/Couple';
 import { User } from '../models/User';
@@ -8,53 +8,90 @@ import { QuestionListView } from './question-list';
 import { QuestionAnswerView } from './question-answer';
 import { GameListComponent } from './game-list';
 import { QuestionWithAnswers } from '../models/Question';
+import { environment } from '../environment';
+import { SoundFeedbackDirective } from '../services/SoundService';
 
 type ViewState = 'home' | 'questions' | 'answer' | 'games';
 
 @Component({
-  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, QuestionListView, QuestionAnswerView, GameListComponent],
+  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, QuestionListView, QuestionAnswerView, GameListComponent, SoundFeedbackDirective],
   selector: 'app-registered-coupled',
   template: `
     <safe-area-provider>
-      <safe-area-view class="screen">
+      <safe-area-view class="screen" [class.home-screen]="currentView() === 'home'">
         @if (currentView() === 'home') {
-          <view class="body">
-            <text class="title">Your Partner</text>
-            <view class="user-info">
-              @if (currentUserName()) {
-                <view class="user-item">
-                  <text class="label">You</text>
-                  <text class="name">{{ currentUserName() }}</text>
-                </view>
-              }
-              @if (partnerName()) {
-                <view class="user-item">
-                  <text class="label">Partner</text>
-                  <text class="name">{{ partnerName() }}</text>
-                </view>
-              }
+          <scroll-view class="home-scroll" contentContainerClass="body">
+            <view class="home-intro">
+              <view class="eyebrow-row">
+                <view class="eyebrow-dot"></view>
+                <text class="eyebrow">YOUR SPACE, TOGETHER</text>
+              </view>
+              <text class="title">Your Partner</text>
+              <text class="subtitle">A little more connection, every day.</text>
+            </view>
+
+            <view class="connection-card">
+              <view class="card-orb card-orb-one"></view>
+              <view class="card-orb card-orb-two"></view>
+              <view class="connection-heading">
+                <text class="card-kicker">BETTER TOGETHER</text>
+                <text class="connection-symbol">✦</text>
+              </view>
+              <text class="connection-title">Your story</text>
+              <text class="connection-subtitle">Made for the two of you.</text>
+
+              <view class="people">
+                @if (currentUserName()) {
+                  <view class="person">
+                    <text class="person-label">YOU</text>
+                    <text class="person-name">{{ currentUserName() }}</text>
+                  </view>
+                }
+                @if (partnerName()) {
+                  <view class="person">
+                    <text class="person-label">PARTNER</text>
+                    <text class="person-name">{{ partnerName() }}</text>
+                  </view>
+                }
+              </view>
               @if (!currentUserName() || !partnerName()) {
                 <text class="loading">Loading partner information...</text>
               }
+
+              @if (daysTogether() > 0) {
+                <view class="days-together">
+                  <text class="days-number">{{ daysTogether() }}</text>
+                  <view class="days-copy">
+                    <text class="days-label">Days Together</text>
+                    <text class="days-caption">and counting</text>
+                  </view>
+                </view>
+              }
             </view>
 
-            @if (daysTogether() > 0) {
-              <view class="days-together">
-                <text class="days-number">{{ daysTogether() }}</text>
-                <text class="days-label">Days Together</text>
-              </view>
-            }
+            <view class="explore">
+              <text class="section-kicker">MAKE TIME FOR US</text>
+              <text class="section-title">Connect, your way</text>
 
-            <pressable class="questions-button" (press)="navigateTo('questions')" accessibilityRole="button" accessibilityLabel="Open daily questions">
-              <text class="button-text">Daily Questions</text>
-              <text class="button-arrow">›</text>
-            </pressable>
+              <pressable appSound class="action-card" (press)="navigateTo('questions')" accessibilityRole="button" accessibilityLabel="Open daily questions">
+                <view class="action-icon questions-icon"><text class="icon-text">?</text></view>
+                <view class="action-copy">
+                  <text class="action-title">Daily Questions</text>
+                  <text class="action-subtitle">A conversation worth having</text>
+                </view>
+                <view class="arrow-circle"><text class="button-arrow">›</text></view>
+              </pressable>
 
-            <pressable class="games-button" (press)="navigateTo('games')" accessibilityRole="button" accessibilityLabel="Open games">
-              <text class="button-text">Games</text>
-              <text class="button-arrow">›</text>
-            </pressable>
-          </view>
+              <pressable appSound class="action-card" (press)="navigateTo('games')" accessibilityRole="button" accessibilityLabel="Open games">
+                <view class="action-icon games-icon"><text class="icon-text">✦</text></view>
+                <view class="action-copy">
+                  <text class="action-title">Games</text>
+                  <text class="action-subtitle">A little play, just for two</text>
+                </view>
+                <view class="arrow-circle"><text class="button-arrow">›</text></view>
+              </pressable>
+            </view>
+          </scroll-view>
         }
         @else if (currentView() === 'games') {
           <app-game-list 
@@ -64,17 +101,17 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
         }
         @else if (currentView() === 'questions') {
           <view class="header-bar">
-            <pressable (press)="navigateTo('home')" accessibilityRole="button" accessibilityLabel="Back to home">
+            <pressable appSound (press)="navigateTo('home')" accessibilityRole="button" accessibilityLabel="Back to home">
               <text class="back-button">‹</text>
             </pressable>
             <text class="header-title">Questions</text>
             <view style="width: 44px;"></view>
           </view>
-          <app-question-list></app-question-list>
+          <app-question-list (questionSelected)="selectQuestion($event)"></app-question-list>
         }
         @else if (currentView() === 'answer' && selectedQuestion()) {
           <view class="header-bar">
-            <pressable (press)="navigateTo('questions')" accessibilityRole="button" accessibilityLabel="Back to questions">
+            <pressable appSound (press)="navigateTo('questions')" accessibilityRole="button" accessibilityLabel="Back to questions">
               <text class="back-button">‹</text>
             </pressable>
             <text class="header-title">Answer Question</text>
@@ -84,6 +121,7 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
             [question]="selectedQuestion()"
             [coupleId]="coupleId"
             [partnerName]="partnerName() || ''"
+            [partnerId]="partnerId()"
           ></app-question-answer>
         }
       </safe-area-view>
@@ -97,91 +135,251 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
       flex: 1;
       background-color: #f5f5f7;
     }
-    .body {
+    .home-screen {
+      background-color: #f3f5fc;
+    }
+    .home-scroll {
       flex: 1;
-      justify-content: center;
-      gap: 12px;
-      padding: 24px;
+      background-color: #f3f5fc;
+    }
+    .body {
+      padding: 28px 22px 40px;
+      gap: 25px;
+    }
+    .home-intro {
+      gap: 7px;
+      animation: rise-in 450ms ease-out;
+    }
+    .eyebrow-row {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 4px;
+      background-color: #5b65d8;
+    }
+    .eyebrow, .section-kicker {
+      color: #5865ac;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
     }
     .title {
-      color: #101014;
-      font-size: 28px;
+      color: #171d3b;
+      font-size: 34px;
       font-weight: 700;
-      margin-bottom: 24px;
+      letter-spacing: -0.8px;
     }
-    .user-info {
-      gap: 16px;
-      margin-bottom: 32px;
+    .subtitle {
+      color: #626d89;
+      font-size: 15px;
+      line-height: 22px;
     }
-    .user-item {
-      background-color: #ffffff;
-      border-radius: 8px;
-      padding: 16px;
-      gap: 8px;
+    .connection-card {
+      position: relative;
+      overflow: hidden;
+      background-color: #242f6a;
+      background-image: linear-gradient(135deg, #303f8d, #20264f);
+      border-radius: 26px;
+      padding: 24px;
+      border-width: 1px;
+      border-color: #5865a1;
+      animation: rise-in 550ms ease-out;
     }
-    .label {
-      color: #666666;
-      font-size: 12px;
-      font-weight: 500;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+    .card-orb {
+      position: absolute;
+      border-radius: 150px;
+      border-width: 1px;
+      border-color: #7383c4;
+      opacity: 0.3;
     }
-    .name {
-      color: #101014;
-      font-size: 18px;
-      font-weight: 600;
+    .card-orb-one {
+      width: 190px;
+      height: 190px;
+      right: -65px;
+      top: -85px;
+    }
+    .card-orb-two {
+      width: 130px;
+      height: 130px;
+      right: -35px;
+      top: -55px;
+    }
+    .connection-heading {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 17px;
+    }
+    .card-kicker {
+      color: #c1ccff;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+    }
+    .connection-symbol {
+      color: #d7dfff;
+      font-size: 20px;
+    }
+    .connection-title {
+      color: #ffffff;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+    }
+    .connection-subtitle {
+      color: #c8d1f6;
+      font-size: 14px;
+      margin-top: 4px;
+    }
+    .people {
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+    .person {
+      flex-grow: 1;
+      flex-basis: 110px;
+      background-color: #414d86;
+      border-radius: 16px;
+      border-width: 1px;
+      border-color: #6571a6;
+      padding: 13px 15px;
+      gap: 5px;
+    }
+    .person-label {
+      color: #c7d0f7;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .person-name {
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
     }
     .loading {
-      color: #666666;
-      font-size: 16px;
-      text-align: center;
-      margin-top: 24px;
-    }
-    .days-together {
-      background-color: #ffffff;
-      border-radius: 12px;
-      padding: 32px 16px;
-      gap: 8px;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 24px;
-    }
-    .days-number {
-      color: #007aff;
-      font-size: 48px;
-      font-weight: 700;
-    }
-    .days-label {
-      color: #666666;
-      font-size: 16px;
-      font-weight: 500;
-    }
-    .questions-button {
-      background-color: #007aff;
-      border-radius: 12px;
-      padding: 16px;
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 16px;
-    }
-    .games-button {
-      background-color: #34c759;
-      border-radius: 12px;
-      padding: 16px;
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
+      color: #d7defa;
+      font-size: 13px;
       margin-top: 12px;
     }
-    .button-text {
+    .days-together {
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      border-top-width: 1px;
+      border-top-color: #6672a4;
+      margin-top: 20px;
+      padding-top: 16px;
+    }
+    .days-number {
       color: #ffffff;
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: -1px;
+    }
+    .days-copy {
+      gap: 2px;
+      flex-shrink: 1;
+    }
+    .days-label {
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .days-caption {
+      color: #c8d1f6;
+      font-size: 12px;
+    }
+    .explore {
+      gap: 10px;
+      animation: rise-in 650ms ease-out;
+    }
+    .section-title {
+      color: #171d3b;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+      margin-bottom: 5px;
+    }
+    .action-card {
+      flex-direction: row;
+      align-items: center;
+      gap: 14px;
+      background-color: #ffffff;
+      border-radius: 20px;
+      border-width: 1px;
+      border-color: #e2e6f4;
+      padding: 15px;
+      transition: transform 160ms ease-out, opacity 160ms ease-out;
+    }
+    .action-card:active {
+      transform: scale(0.98);
+      opacity: 0.85;
+    }
+    .action-icon {
+      width: 48px;
+      height: 48px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 15px;
+    }
+    .questions-icon {
+      background-color: #e9ebff;
+    }
+    .games-icon {
+      background-color: #e5efff;
+    }
+    .icon-text {
+      color: #495ac3;
+      font-size: 23px;
+      font-weight: 700;
+    }
+    .action-copy {
+      flex: 1;
+      gap: 4px;
+    }
+    .action-title {
+      color: #1b2342;
       font-size: 16px;
-      font-weight: 600;
+      font-weight: 700;
+    }
+    .action-subtitle {
+      color: #66718a;
+      font-size: 13px;
+      line-height: 18px;
+    }
+    .arrow-circle {
+      width: 32px;
+      height: 32px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 16px;
+      background-color: #f0f2fb;
     }
     .button-arrow {
-      color: #ffffff;
-      font-size: 24px;
+      color: #5261b5;
+      font-size: 23px;
+    }
+    @keyframes rise-in {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .home-intro, .connection-card, .explore {
+        animation: none;
+      }
+      .action-card {
+        transition: none;
+      }
+      .action-card:active {
+        transform: none;
+      }
     }
     .header-bar {
       flex-direction: row;
@@ -207,30 +405,22 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
       .screen {
         background-color: #101014;
       }
-      .title {
-        color: #ffffff;
+      .home-screen { background-color: #0c1020; }
+      .home-scroll { background-color: #0c1020; }
+      .title, .section-title { color: #f5f6ff; }
+      .subtitle, .action-subtitle { color: #a7b0cd; }
+      .eyebrow, .section-kicker { color: #aab8ff; }
+      .eyebrow-dot { background-color: #9aa8ff; }
+      .action-card {
+        background-color: #171e35;
+        border-color: #303a5a;
       }
-      .user-item {
-        background-color: #1f1f23;
-      }
-      .label {
-        color: #999999;
-      }
-      .name {
-        color: #ffffff;
-      }
-      .loading {
-        color: #999999;
-      }
-      .days-together {
-        background-color: #1f1f23;
-      }
-      .days-number {
-        color: #0a84ff;
-      }
-      .days-label {
-        color: #999999;
-      }
+      .action-title { color: #f5f6ff; }
+      .questions-icon { background-color: #303761; }
+      .games-icon { background-color: #273d61; }
+      .icon-text { color: #c4ceff; }
+      .arrow-circle { background-color: #293451; }
+      .button-arrow { color: #c4ceff; }
       .header-bar {
         background-color: #1f1f23;
         border-bottom-color: #3f3f43;
@@ -244,6 +434,7 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
 export class RegisteredCoupledView implements OnInit {
   currentUserName = signal<string | null>(null);
   partnerName = signal<string | null>(null);
+  partnerId = signal<number | null>(null);
   currentView = signal<ViewState>('home');
   selectedQuestion = signal<QuestionWithAnswers | null>(null);
   daysTogether = signal<number>(0);
@@ -264,6 +455,11 @@ export class RegisteredCoupledView implements OnInit {
     this.currentView.set(view);
   }
 
+  selectQuestion(question: QuestionWithAnswers): void {
+    this.selectedQuestion.set(question);
+    this.currentView.set('answer');
+  }
+
   private async loadPartnerInfo(): Promise<void> {
     try {
       this.currentUserId = await AsyncStorage.getItem('userId');
@@ -274,10 +470,11 @@ export class RegisteredCoupledView implements OnInit {
         return;
       }
 
-      const couple = await this.fetchCouple(this.coupleId);
+      const couple = await this.fetchCouple(this.currentUserId);
       if (!couple) return;
 
-      const partnerId = couple.User1Id === this.currentUserId ? couple.User2Id : couple.User1Id;
+      const partnerId = couple.user1Id.toString() === this.currentUserId ? couple.user2Id : couple.user1Id;
+      this.partnerId.set(partnerId);
 
       await Promise.all([
         this.loadCurrentUserInfo(),
@@ -288,14 +485,14 @@ export class RegisteredCoupledView implements OnInit {
     }
   }
 
-  private fetchCouple(coupleId: string): Promise<Couple | null> {
+  private fetchCouple(userId: string): Promise<Couple | null> {
     return new Promise((resolve) => {
       this.http
-        .get<Couple>(`https://dash.willc-dev.net/couple?id=${coupleId}`)
+        .get<Couple>(`${environment.apiUrl}/couple/${userId}`)
         .subscribe({
           next: (couple) => {
-            if (couple.CreatedDate) {
-              this.calculateDaysTogether(couple.CreatedDate);
+            if (couple.createdDate) {
+              this.calculateDaysTogether(couple.createdDate);
             }
             resolve(couple);
           },
@@ -325,7 +522,7 @@ export class RegisteredCoupledView implements OnInit {
     try {
       const user = await new Promise<User>((resolve) => {
         this.http
-          .get<User>(`https://dash.willc-dev.net/user?id=${this.currentUserId}`)
+          .get<User>(`${environment.apiUrl}/user/${this.currentUserId}`)
           .subscribe({
             next: (user) => resolve(user),
             error: (err) => {
@@ -336,18 +533,18 @@ export class RegisteredCoupledView implements OnInit {
       });
 
       if (user) {
-        this.currentUserName.set(user.Name);
+        this.currentUserName.set(user.name);
       }
     } catch (err) {
       console.error('Error loading current user info:', err);
     }
   }
 
-  private async loadPartnerInfo2(partnerId: string): Promise<void> {
+  private async loadPartnerInfo2(partnerId: number): Promise<void> {
     try {
       const user = await new Promise<User>((resolve) => {
         this.http
-          .get<User>(`https://dash.willc-dev.net/user?id=${partnerId}`)
+          .get<User>(`${environment.apiUrl}/user/${partnerId}`)
           .subscribe({
             next: (user) => resolve(user),
             error: (err) => {
@@ -358,7 +555,7 @@ export class RegisteredCoupledView implements OnInit {
       });
 
       if (user) {
-        this.partnerName.set(user.Name);
+        this.partnerName.set(user.name);
       }
     } catch (err) {
       console.error('Error loading partner info:', err);

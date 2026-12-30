@@ -1,25 +1,32 @@
-import { Component, OnInit, signal, Input, Output, EventEmitter } from '@angular/core';
+import { Component, OnDestroy, OnInit, signal, Input, Output, EventEmitter } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView } from '@ng-native/components';
 import { GameService } from '../services/GameService';
 import { TicTacToeComponent } from './tictactoe';
+import { BattleshipComponent } from './battleship';
+import { DrawGuessComponent } from './draw-guess';
+import { PollingService } from '../services/PollingService';
+import { Subscription } from 'rxjs';
+import { SoundFeedbackDirective } from '../services/SoundService';
 
 interface GameListItem {
   id: number;
   title: string;
   description: string;
-  gameIdentifier: string;
+  gameIdentifier: 'tic-tac-toe' | 'battleship' | 'draw-guess';
   hasActiveGame: boolean;
+  registrationFailed?: boolean;
 }
 
 @Component({
-  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, TicTacToeComponent],
+  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, TicTacToeComponent, BattleshipComponent, DrawGuessComponent, SoundFeedbackDirective],
   selector: 'app-game-list',
   template: `
     @if (currentView() === 'list') {
       <safe-area-provider>
         <safe-area-view class="screen">
           <view class="header">
-            <pressable (press)="onBack()" accessibilityRole="button" accessibilityLabel="Back to home">
+            <pressable appSound class="back-control" (press)="onBack()" accessibilityRole="button" accessibilityLabel="Back to home">
               <text class="back-button">‹</text>
             </pressable>
             <text class="header-title">Games</text>
@@ -27,22 +34,35 @@ interface GameListItem {
           </view>
 
           <scroll-view class="body">
-            @for (game of games(); track game.id) {
-              <pressable 
+            <view class="intro">
+              <text class="eyebrow">A LITTLE TIME TOGETHER</text>
+              <text class="intro-title">Let the games begin.</text>
+              <text class="intro-copy">A little friendly competition, just for the two of you.</text>
+            </view>
+            <text class="section-label">YOUR GAMES</text>
+            @for (game of games(); track game.gameIdentifier) {
+              <pressable appSound
                 class="game-card"
                 (press)="selectGame(game)"
                 accessibilityRole="button"
+                [disabled]="game.id <= 0"
+                [accessibilityState]="{ disabled: game.id <= 0 }"
                 [accessibilityLabel]="game.title + (game.hasActiveGame ? ' - active game' : '')"
               >
-                <view class="game-header">
-                  <text class="game-title">{{ game.title }}</text>
+                <view class="game-top">
+                  <view class="game-icon"><text class="game-icon-text">{{ game.gameIdentifier === 'tic-tac-toe' ? '✕ ○' : game.gameIdentifier === 'battleship' ? '⚓' : '✎' }}</text></view>
                   @if (game.hasActiveGame) {
                     <view class="active-badge">
-                      <text class="badge-text">●</text>
+                      <text class="badge-text">●  IN PROGRESS</text>
                     </view>
                   }
                 </view>
+                <text class="game-title">{{ game.title }}</text>
                 <text class="game-description">{{ game.description }}</text>
+                <view class="card-footer">
+                  <text class="card-action">{{ game.id <= 0 ? (game.registrationFailed ? 'Connection issue · retrying' : 'Connecting...') : game.hasActiveGame ? 'Continue playing' : 'Play together' }}</text>
+                  <text class="card-arrow">↗</text>
+                </view>
               </pressable>
             }
           </scroll-view>
@@ -56,102 +76,61 @@ interface GameListItem {
         (back)="currentView.set('list')"
       ></app-tictactoe>
     }
+    @else if (currentView() === 'battleship') {
+      <app-battleship [coupleId]="coupleId" [gameId]="selectedGameId()" (back)="currentView.set('list')"></app-battleship>
+    }
+    @else if (currentView() === 'draw-guess') {
+      <app-draw-guess [coupleId]="coupleId" [gameId]="selectedGameId()" (back)="currentView.set('list')"></app-draw-guess>
+    }
   `,
   styles: `
     :host {
       flex: 1;
     }
-    .screen {
-      flex: 1;
-      background-color: #f5f5f7;
-    }
-    .header {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      background-color: #ffffff;
-      padding: 12px 16px;
-      border-bottom-width: 1px;
-      border-bottom-color: #e5e5ea;
-    }
-    .back-button {
-      font-size: 28px;
-      color: #007aff;
-      width: 44px;
-      text-align: center;
-    }
-    .header-title {
-      font-size: 18px;
-      font-weight: 600;
-      color: #101014;
-    }
-    .body {
-      flex: 1;
-      padding: 16px;
-    }
-    .game-card {
-      background-color: #ffffff;
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 12px;
-      gap: 8px;
-    }
-    .game-header {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .game-title {
-      font-size: 16px;
-      font-weight: 600;
-      color: #101014;
-      flex: 1;
-    }
-    .game-description {
-      font-size: 14px;
-      color: #666666;
-    }
-    .active-badge {
-      background-color: #34c759;
-      border-radius: 6px;
-      width: 24px;
-      height: 24px;
-      align-items: center;
-      justify-content: center;
-    }
-    .badge-text {
-      color: #ffffff;
-      font-size: 16px;
-    }
+    .screen { flex: 1; background-color: #f3f5fb; }
+    .header { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 20px; }
+    .back-control { width: 44px; height: 44px; justify-content: center; border-radius: 15px; background-color: #e7eafa; transition: opacity 140ms ease; }
+    .back-control:active { opacity: 0.65; }
+    .back-button { font-size: 30px; color: #464fc2; text-align: center; }
+    .header-title { font-size: 16px; font-weight: 700; color: #18203a; }
+    .body { flex: 1; padding: 20px; }
+    .intro { padding-top: 20px; padding-bottom: 34px; gap: 10px; animation: enter-view 360ms ease-out; }
+    @keyframes enter-view { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0px); } }
+    .eyebrow, .section-label { color: #5963bf; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; }
+    .intro-title { color: #171e36; font-size: 32px; font-weight: 700; line-height: 38px; }
+    .intro-copy { color: #66708a; font-size: 15px; line-height: 23px; }
+    .section-label { margin-bottom: 14px; color: #727c96; }
+    .game-card { background-color: #ffffff; border-radius: 24px; padding: 22px; margin-bottom: 16px; gap: 10px; border-width: 1px; border-color: #e2e7f2; transition: transform 160ms ease, opacity 160ms ease; }
+    .game-card:active { transform: scale(0.98); opacity: 0.88; }
+    .game-top { flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .game-icon { width: 58px; height: 58px; border-radius: 18px; background-color: #e9ebff; align-items: center; justify-content: center; }
+    .game-icon-text { color: #505bd0; font-size: 21px; font-weight: 700; }
+    .game-title { font-size: 22px; font-weight: 700; color: #19213b; }
+    .game-description { font-size: 14px; line-height: 21px; color: #68728b; }
+    .active-badge { background-color: #e8f5f0; border-radius: 20px; padding: 8px 10px; }
+    .badge-text { color: #237a61; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; }
+    .card-footer { flex-direction: row; align-items: center; justify-content: space-between; border-top-width: 1px; border-top-color: #edf0f7; margin-top: 12px; padding-top: 16px; }
+    .card-action { color: #505bd0; font-size: 14px; font-weight: 700; }
+    .card-arrow { color: #505bd0; font-size: 22px; }
     @media (prefers-color-scheme: dark) {
-      .screen {
-        background-color: #101014;
-      }
-      .header {
-        background-color: #1f1f23;
-        border-bottom-color: #3f3f43;
-      }
-      .header-title {
-        color: #ffffff;
-      }
-      .back-button {
-        color: #0a84ff;
-      }
-      .game-card {
-        background-color: #1f1f23;
-      }
-      .game-title {
-        color: #ffffff;
-      }
-      .game-description {
-        color: #999999;
-      }
+      .screen { background-color: #0d1020; }
+      .back-control { background-color: #202744; }
+      .back-button, .card-action, .card-arrow { color: #aab4ff; }
+      .header-title, .intro-title, .game-title { color: #f3f5ff; }
+      .eyebrow { color: #aab4ff; }
+      .intro-copy, .game-description, .section-label { color: #a4aec7; }
+      .game-card { background-color: #171d32; border-color: #2a3451; }
+      .game-icon { background-color: #29335c; }
+      .game-icon-text { color: #b6beff; }
+      .active-badge { background-color: #173c38; }
+      .badge-text { color: #a0e2c9; }
+      .card-footer { border-top-color: #2b3450; }
     }
+    @media (prefers-reduced-motion: reduce) { .game-card, .back-control { transition: none; } .game-card:active { transform: none; } .intro { animation: none; } }
   `,
   host: { style: 'flex: 1' },
 })
-export class GameListComponent implements OnInit {
+export class GameListComponent implements OnInit, OnDestroy {
   @Input() coupleId: number | null = null;
   @Output() back = new EventEmitter<void>();
 
@@ -163,37 +142,62 @@ export class GameListComponent implements OnInit {
       gameIdentifier: 'tic-tac-toe',
       hasActiveGame: false,
     },
+    {
+      id: -2,
+      title: 'Battleship',
+      description: 'Plot your fleet and find your partner\'s ships.',
+      gameIdentifier: 'battleship',
+      hasActiveGame: false,
+    },
+    {
+      id: -3,
+      title: 'Draw & Guess',
+      description: 'Draw the word and see if your partner can guess it.',
+      gameIdentifier: 'draw-guess',
+      hasActiveGame: false,
+    },
   ]);
 
-  currentView = signal<'list' | 'tictactoe'>('list');
+  currentView = signal<'list' | 'tictactoe' | 'battleship' | 'draw-guess'>('list');
   selectedGameId = signal<number | null>(null);
+  private refreshSubscription: Subscription | null = null;
+  private destroyed = false;
+  private revision = 0;
+  private readonly registrationRetries = new Map<string, number>();
 
-  constructor(private gameService: GameService) {}
+  constructor(private gameService: GameService, private polling: PollingService) {}
 
-  async ngOnInit(): Promise<void> {
-    await this.registerGamesAndCheckStatus();
+  ngOnInit(): void {
+    this.refreshSubscription = this.polling.watch(() => this.registerGamesAndCheckStatus());
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.refreshSubscription?.unsubscribe();
   }
 
   private async registerGamesAndCheckStatus(): Promise<void> {
-    if (!this.coupleId) return;
+    if (!this.coupleId || this.currentView() !== 'list') return;
+    const coupleId = this.coupleId;
+    const revision = this.revision;
 
     try {
-      const registeredGame = await this.gameService.registerGame(
-        'Tic Tac Toe',
-        'Classic Tic Tac Toe game',
-        'tic-tac-toe'
-      );
-
-      const registeredGames = this.games().map((game) =>
-        game.gameIdentifier === registeredGame.gameIdentifier
-          ? {
-              ...game,
-              id: registeredGame.gameId,
-              title: registeredGame.title,
-              description: registeredGame.description,
-            }
-          : game
-      );
+      const registeredGames = await Promise.all(this.games().map(async (game) => {
+        if (game.id > 0) return game;
+        if (Date.now() < (this.registrationRetries.get(game.gameIdentifier) ?? 0)) return game;
+        try {
+          const registered = await this.gameService.registerGame(game.title, game.description, game.gameIdentifier);
+          if (registered.gameIdentifier !== game.gameIdentifier) {
+            throw new Error(`Unexpected registered game: ${registered.gameIdentifier}`);
+          }
+          this.registrationRetries.delete(game.gameIdentifier);
+          return { ...game, id: registered.gameId, title: registered.title, description: registered.description, registrationFailed: false };
+        } catch (error) {
+          console.error(`Error registering ${game.title}:`, error);
+          this.registrationRetries.set(game.gameIdentifier, Date.now() + 5000);
+          return { ...game, registrationFailed: true };
+        }
+      }));
 
       const updatedGames = await Promise.all(
         registeredGames.map(async (game) => {
@@ -201,30 +205,39 @@ export class GameListComponent implements OnInit {
             return { ...game, hasActiveGame: false };
           }
           try {
-            const gameRun = await this.gameService.getGameRun(this.coupleId!, game.id);
+            const gameRun = await this.gameService.getGameRun(coupleId, game.id);
             return {
               ...game,
               hasActiveGame: gameRun !== null && gameRun.isActive,
             };
           } catch (error) {
             console.error(`Error checking game status for ${game.id}:`, error);
-            return { ...game, hasActiveGame: false };
+            return game;
           }
         })
       );
 
-      this.games.set(updatedGames);
+      if (!this.destroyed && revision === this.revision && this.currentView() === 'list') {
+        this.games.set(updatedGames);
+      }
     } catch (error) {
       console.error('Error registering games:', error);
     }
   }
 
   async selectGame(game: GameListItem): Promise<void> {
-    if (!this.coupleId || game.id <= 0) return;
+    const coupleId = this.coupleId;
+    if (!coupleId || game.id <= 0) return;
+    this.revision++;
 
     if (!game.hasActiveGame) {
       try {
-        const gameRun = await this.gameService.startGame(this.coupleId, game.id);
+        const gameRun = await this.gameService.startGame(coupleId, game.id).catch(async (error: unknown) => {
+          if (!(error instanceof HttpErrorResponse) || error.status !== 400) throw error;
+          const existing = await this.gameService.getGameRun(coupleId, game.id);
+          if (!existing?.isActive) throw error;
+          return existing;
+        });
         if (!gameRun?.isActive) {
           console.error('Game creation failed or is not active');
           return;
@@ -239,7 +252,7 @@ export class GameListComponent implements OnInit {
     }
 
     this.selectedGameId.set(game.id);
-    this.currentView.set('tictactoe');
+    this.currentView.set(game.gameIdentifier === 'tic-tac-toe' ? 'tictactoe' : game.gameIdentifier);
   }
 
   protected onBack(): void {

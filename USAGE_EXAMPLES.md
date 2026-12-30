@@ -1,5 +1,7 @@
 # Daily Questions Feature - Usage Examples
 
+This is an earlier design; its API examples are outdated. See [API_CONTRACT.md](API_CONTRACT.md) for the current API.
+
 ## User Flow Examples
 
 ### Example 1: First-Time User Answering Questions

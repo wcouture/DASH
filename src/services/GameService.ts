@@ -1,8 +1,7 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Game, GameRun } from '../models/Game';
-
-const API_URL = 'https://dash.willc-dev.net';
+import { environment } from '../environment';
 
 interface GameRunDto {
   gameRunId?: number;
@@ -35,24 +34,28 @@ export class GameService {
   constructor(private http: HttpClient) {}
 
   async registerGame(title: string, description: string, gameId: string): Promise<Game> {
-    return this.http
-      .post<GameDto>(`${API_URL}/game/register`, {
+    let result: GameDto | undefined;
+    try {
+      result = await this.http.post<GameDto>(`${environment.apiUrl}/game/register`, {
         title,
         description,
         gameId,
-      })
-      .toPromise()
-      .then((result) => {
-        if (!result) {
-          throw new Error('No response from server');
-        }
-        return this.normalizeGame(result, gameId, title, description);
-      });
+      }).toPromise();
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse) || error.status !== 400) throw error;
+      result = await this.http.get<GameDto>(`${environment.apiUrl}/game/find/${encodeURIComponent(gameId)}`).toPromise();
+    }
+    if (!result) throw new Error('No response from server');
+    const game = this.normalizeGame(result, gameId, title, description);
+    if (!Number.isInteger(game.gameId) || game.gameId <= 0) {
+      throw new Error('Game response is missing a valid ID');
+    }
+    return game;
   }
 
   async startGame(coupleId: number, gameId: number): Promise<GameRun> {
     return this.http
-      .post<GameRunDto>(`${API_URL}/game/start`, {
+      .post<GameRunDto>(`${environment.apiUrl}/game/start`, {
         coupleId,
         gameId,
       })
@@ -68,7 +71,7 @@ export class GameService {
   async getGameRun(coupleId: number, gameId: number): Promise<GameRun | null> {
     try {
       const result = await this.http
-        .get<GameRunDto>(`${API_URL}/game/${coupleId}/${gameId}`)
+        .get<GameRunDto>(`${environment.apiUrl}/game/${coupleId}/${gameId}`)
         .toPromise();
       if (!result) {
         return null;
@@ -85,7 +88,7 @@ export class GameService {
 
   async getGameState(coupleId: number, gameId: number): Promise<string> {
     return this.http
-      .get<string>(`${API_URL}/game/${coupleId}/${gameId}/state`)
+      .get<string>(`${environment.apiUrl}/game/${coupleId}/${gameId}/state`)
       .toPromise()
       .then((result) => {
         if (!result) {
@@ -95,10 +98,11 @@ export class GameService {
       });
   }
 
-  async updateGameState(coupleId: number, gameId: number, gameState: string): Promise<void> {
+  async updateGameState(coupleId: number, gameId: number, gameState: string, expectedGameState?: string): Promise<void> {
     return this.http
-      .put(`${API_URL}/game/${coupleId}/${gameId}/state`, {
+      .put(`${environment.apiUrl}/game/${coupleId}/${gameId}/state`, {
         gameState,
+        ...(expectedGameState !== undefined ? { expectedGameState } : {}),
       })
       .toPromise()
       .then(() => undefined);
@@ -106,7 +110,7 @@ export class GameService {
 
   async endGame(coupleId: number, gameId: number): Promise<void> {
     return this.http
-      .delete(`${API_URL}/game/${coupleId}/${gameId}`)
+      .delete(`${environment.apiUrl}/game/${coupleId}/${gameId}`)
       .toPromise()
       .then(() => undefined);
   }

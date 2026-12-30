@@ -12,7 +12,7 @@ This document describes the client-side implementation of the turn-based games f
 - Shows active game indicators (green badge) if a game is currently in progress
 - Handles game registration with the API (idempotent - registers once)
 - Navigates to specific game components when selected
-- Currently supports Tic Tac Toe
+- Includes Tic Tac Toe, Battleship, and Draw & Guess
 
 #### 2. **TicTacToeComponent** (`src/app/tictactoe.ts`)
 - Implements the classic Tic Tac Toe game logic
@@ -53,12 +53,24 @@ Provides async methods to interact with the DASH-API game endpoints:
 - `updateGameState(coupleId, gameId, gameState)` - Update game progress
 - `endGame(coupleId, gameId)` - End/delete a game run
 
+The shared polling service refreshes the visible game list and game state about
+three times per second, without overlapping refreshes. Question views refresh
+every five seconds to limit the number of per-question requests. Each view stops
+its polling when destroyed. If registration returns 400 for an existing game,
+the client looks up the registered game by identifier.
+
+Battleship and Draw & Guess send the last confirmed state with updates. The API returns 409
+if another player changed that state, allowing the client to reconcile instead
+of overwriting their move. Games share their stored data between both players;
+the hidden word and fleets are concealed in the interface, not secured secrets.
+
 ## API Integration
 
 The feature integrates with these DASH-API endpoints:
 
 ```
 POST   /game/register              - Register a game type
+GET    /game/find/{gameIdentifier}  - Find a registered game type
 POST   /game/start                 - Start a new game run
 GET    /game/{coupleId}/{gameId}   - Get active game run
 GET    /game/{coupleId}/{gameId}/state    - Get game state JSON
@@ -80,17 +92,28 @@ Base URL: `https://dash.willc-dev.net`
    - Each move is saved to the API via `updateGameState`
    - Game logic determines turns, winner, board state
 6. After game ends:
-   - User can start a new game (which deletes the old one first)
+   - User can start a new round or game
    - User can return to games list
 
 ## Tic Tac Toe Game Logic
 
-- **Players**: X and O (assigned by couple order: `User1Id` is X, `User2Id` is O, based on the user's ID in the couple model, not user ID parity)
+- **Players**: X and O (assigned by couple order: `user1Id` is X, `user2Id` is O, based on the user's ID in the couple model, not user ID parity)
 - **Board**: 3x3 grid with cells indexed 0-8
 - **Turn**: Alternates between players after valid moves
 - **Win Conditions**: Three in a row (horizontal, vertical, diagonal)
 - **Draw**: Board full with no winner
 - **State Persistence**: After each move, state is saved to API
+
+## Battleship
+
+Player 1 deploys a randomly placed fleet, followed by Player 2. Take turns
+targeting squares until one fleet is sunk; the winner can start a rematch.
+
+## Draw & Guess
+
+The drawing player reveals a prompt and paints on the canvas. Tap individual
+cells or enable Draw mode to drag; switch back to Scroll to move the page.
+The other player guesses the word, then starts the next round with roles swapped.
 
 ## Testing
 

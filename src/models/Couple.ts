@@ -1,6 +1,6 @@
 export interface Couple {
-  coupleId: string;
-  user1Id: string;
-  user2Id: string;
-  createdDate?: string;
+  coupleId: number;
+  user1Id: number;
+  user2Id: number;
+  createdDate: string;
 }
