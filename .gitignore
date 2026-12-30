@@ -49,3 +49,7 @@ yarn-error.*
 ./.vs
 ./.vs/*
 ./.vs/**/*
+/.vs/slnx.sqlite
+/.vs/DASH/CopilotIndices/18.10.1207.43936
+/.vs/DASH.slnx
+/.vs
