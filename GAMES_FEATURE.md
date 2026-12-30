@@ -108,8 +108,12 @@ Base URL: `https://dash.willc-dev.net`
 
 Player 1 previews and can shuffle a randomly placed fleet before locking it in.
 Player 2 then sets up their fleet; locking it starts the battle with Player 1
-firing first. The result popup lets players review the boards, and the winner
-can start a rematch.
+firing first. During battle and board review, the larger attack grid sits above a compact
+read-only view of your fleet so both can fit on a phone screen. Both boards mark every
+square of a sunk ship with a star and play an explosion cue when a ship sinks during
+the match. The cue respects the phone's silent mode. After the battle,
+**Review board** reveals the enemy fleet, including ship squares you never fired at.
+The winner can start a rematch.
 
 ## Draw & Guess
 

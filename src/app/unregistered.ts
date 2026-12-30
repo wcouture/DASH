@@ -4,18 +4,21 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { environment } from '../environment';
 import { User } from '../models/User';
 import { SoundFeedbackDirective, SoundService } from '../services/SoundService';
+import { BackgroundSurfaceDirective } from './shared/app-backdrop';
+import { BackgroundMenu } from './shared/background-menu';
 
 @Component({
-  imports: [Pressable, SafeAreaProvider, SafeAreaView, ScrollView, Text, TextInput, View, Modal, SoundFeedbackDirective],
+  imports: [Pressable, SafeAreaProvider, SafeAreaView, ScrollView, Text, TextInput, View, Modal, SoundFeedbackDirective, BackgroundSurfaceDirective, BackgroundMenu],
   selector: 'app-unregistered',
   template: `
     <safe-area-provider>
-      <safe-area-view class="screen">
+      <safe-area-view class="screen" testID="registration-screen" appBackgroundSurface>
         <scroll-view class="scroll" [contentContainerStyle]="{ flexGrow: 1 }" keyboardShouldPersistTaps="handled" [automaticallyAdjustKeyboardInsets]="true">
         <view class="body">
           <view class="brand-row">
             <view class="brand-mark"><text class="brand-symbol">✦</text></view>
             <text class="brand-name">DASH</text>
+            <app-background-menu />
           </view>
 
           <view class="intro">
@@ -81,7 +84,7 @@ import { SoundFeedbackDirective, SoundService } from '../services/SoundService';
     .brand-row { flex-direction: row; align-items: center; gap: 10px; }
     .brand-mark { width: 38px; height: 38px; border-radius: 13px; align-items: center; justify-content: center; background-color: #242046; }
     .brand-symbol { color: #e3dcff; font-size: 21px; }
-    .brand-name { color: #242046; font-size: 15px; font-weight: 800; letter-spacing: 3px; }
+    .brand-name { color: #242046; font-size: 15px; font-weight: 800; letter-spacing: 3px; flex: 1; }
     .intro { gap: 12px; animation: reveal 400ms ease-out; }
     .eyebrow { color: #6b59b4; font-size: 11px; font-weight: 800; letter-spacing: 1.7px; }
     .title { color: #25213b; font-size: 37px; line-height: 43px; font-weight: 800; letter-spacing: -1px; }

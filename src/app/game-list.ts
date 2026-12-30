@@ -8,6 +8,7 @@ import { DrawGuessComponent } from './draw-guess';
 import { PollingService } from '../services/PollingService';
 import { Subscription } from 'rxjs';
 import { SoundFeedbackDirective } from '../services/SoundService';
+import { BackgroundSurfaceDirective } from './shared/app-backdrop';
 
 interface GameListItem {
   id: number;
@@ -19,12 +20,12 @@ interface GameListItem {
 }
 
 @Component({
-  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, TicTacToeComponent, BattleshipComponent, DrawGuessComponent, SoundFeedbackDirective],
+  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, TicTacToeComponent, BattleshipComponent, DrawGuessComponent, SoundFeedbackDirective, BackgroundSurfaceDirective],
   selector: 'app-game-list',
   template: `
     @if (currentView() === 'list') {
       <safe-area-provider>
-        <safe-area-view class="screen">
+        <safe-area-view class="screen" appBackgroundSurface>
           <view class="header">
             <pressable appSound class="back-control" (press)="onBack()" accessibilityRole="button" accessibilityLabel="Back to home">
               <text class="back-button">‹</text>

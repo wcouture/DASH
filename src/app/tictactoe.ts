@@ -10,13 +10,14 @@ import { PollingService } from '../services/PollingService';
 import { Subscription } from 'rxjs';
 import { SoundFeedbackDirective } from '../services/SoundService';
 import { GameResultComponent } from './game-result';
+import { BackgroundSurfaceDirective } from './shared/app-backdrop';
 
 @Component({
-  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, SoundFeedbackDirective, GameResultComponent],
+  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, SoundFeedbackDirective, GameResultComponent, BackgroundSurfaceDirective],
   selector: 'app-tictactoe',
   template: `
     <safe-area-provider>
-      <safe-area-view class="screen">
+      <safe-area-view class="screen" appBackgroundSurface>
         <view class="header">
           <pressable appSound class="back-control" (press)="handleBack()" accessibilityRole="button" accessibilityLabel="Back to games">
             <text class="back-button">‹</text>

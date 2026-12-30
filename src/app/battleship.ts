@@ -7,8 +7,9 @@ import { environment } from '../environment';
 import { Couple } from '../models/Couple';
 import { GameService } from '../services/GameService';
 import { PollingService } from '../services/PollingService';
-import { SoundFeedbackDirective } from '../services/SoundService';
+import { SoundFeedbackDirective, SoundService } from '../services/SoundService';
 import { GameResultComponent } from './game-result';
+import { BackgroundSurfaceDirective } from './shared/app-backdrop';
 
 type Player = 1 | 2;
 interface Fleet { ships: number[][]; shots: number[]; }
@@ -22,6 +23,17 @@ interface BattleshipState {
 
 const SIZE = 10;
 const SHIPS = [5, 4, 3, 3, 2];
+const cellMarks = {
+  sunk: '✦',
+  hit: '×',
+  miss: '•',
+  ship: '■',
+  unshot: '◇',
+  empty: '',
+} as const;
+type CellStatus = keyof typeof cellMarks;
+
+const shipIsSunk = (ship: number[], shots: number[]): boolean => ship.every(cell => shots.includes(cell));
 const other = (player: Player): Player => player === 1 ? 2 : 1;
 const emptyGame = (): BattleshipState => ({
   kind: 'battleship', revision: 0, fleets: [null, null], turn: 1, winner: null,
@@ -81,23 +93,26 @@ function parseState(json: string): BattleshipState {
 
 @Component({
   selector: 'app-battleship',
-  imports: [SafeAreaProvider, SafeAreaView, ScrollView, View, Text, Pressable, SoundFeedbackDirective, GameResultComponent],
+  imports: [SafeAreaProvider, SafeAreaView, ScrollView, View, Text, Pressable, SoundFeedbackDirective, GameResultComponent, BackgroundSurfaceDirective],
   host: { style: 'flex: 1' },
   template: `
     <safe-area-provider>
-      <safe-area-view class="screen">
+      <safe-area-view class="screen" appBackgroundSurface>
         <view class="header">
           <pressable appSound class="back" (press)="back.emit()" accessibilityRole="button" accessibilityLabel="Back to games"><text class="back-icon">‹</text></pressable>
           <text class="header-title">BATTLESHIP</text><view class="header-spacer"></view>
         </view>
-        <scroll-view class="body">
-          <view class="content">
-            <view class="hero">
-              <text class="eyebrow">THE TWO-PLAYER FLEET GAME</text>
-              <text class="title">Command the sea.</text>
-              <text class="subtitle">Place your fleet. Take your shot. Sink theirs first.</text>
-              @if (player()) { <text class="identity">YOU ARE PLAYER {{ player() }}</text> }
-            </view>
+        @let target = myFleet() ? opponentFleet() : null;
+        <scroll-view class="body" testID="battleship-scroll">
+          <view class="content" [class.battle]="!!target">
+            @if (!target) {
+              <view class="hero">
+                <text class="eyebrow">THE TWO-PLAYER FLEET GAME</text>
+                <text class="title">Command the sea.</text>
+                <text class="subtitle">Place your fleet. Take your shot. Sink theirs first.</text>
+                @if (player()) { <text class="identity">YOU ARE PLAYER {{ player() }}</text> }
+              </view>
+            }
             @if (conflictNotice()) {
               <view class="notice" accessibilityRole="alert">
                 <text class="notice-title">Game updated elsewhere</text>
@@ -116,9 +131,13 @@ function parseState(json: string): BattleshipState {
               @if (!error()) { <text class="loading">Preparing your game…</text> }
             } @else {
               <view class="status">
-                <text class="status-label">{{ stageLabel() }}</text>
+                @if (!target) { <text class="status-label">{{ stageLabel() }}</text> }
                 <text class="status-title">{{ statusTitle() }}</text>
-                <text class="status-detail">{{ statusDetail() }}</text>
+                @if (target) {
+                  <text class="status-label">PLAYER {{ player() }}</text>
+                } @else {
+                  <text class="status-detail">{{ statusDetail() }}</text>
+                }
               </view>
               @if (!myFleet() && !draftFleet() && canDeploy()) {
                 <view class="briefing">
@@ -130,31 +149,46 @@ function parseState(json: string): BattleshipState {
                 </view>
               }
               @if (myFleet() ?? draftFleet(); as fleet) {
-                @if (myFleet() && opponentFleet()) {
+                @if (target) {
+                  @let finished = !!gameState()?.winner;
                   <view class="board-card">
-                    <view class="board-header"><view><text class="section-title">Target waters</text><text class="section-detail">Tap a square to fire</text></view><text class="board-tag">ATTACK</text></view>
-                    <view class="board">
+                    <view class="board-header">
+                      <text class="section-title">Target waters</text>
+                      <text class="section-detail">Enemy ships sunk: {{ sunkCount(target) }} of {{ target.ships.length }}</text>
+                    </view>
+                    <view class="board attack-board" testID="battleship-attack-board">
                       @for (cell of cells; track cell) {
-                        <pressable appSound class="cell target" [class.hit]="isHit(opponentFleet()!, cell)" [class.miss]="isMiss(opponentFleet()!, cell)"
-                          (press)="fire(cell)" accessibilityRole="button" [accessibilityLabel]="targetLabel(cell)"
+                        @let outcome = cellStatus(target, cell, finished ? 'unshot' : 'empty');
+                        <pressable appSound [class]="'cell ' + outcome" [class.target]="canFire(cell)"
+                          (press)="fire(cell)" accessibilityRole="button" [accessibilityLabel]="cellLabel(cell, outcome, finished ? 'water' : 'unknown')"
                           [accessibilityState]="{ disabled: !canFire(cell) }">
-                          <text class="cell-mark">{{ isHit(opponentFleet()!, cell) ? '×' : isMiss(opponentFleet()!, cell) ? '•' : '' }}</text>
+                          <text class="cell-mark">{{ marks[outcome] }}</text>
                         </pressable>
                       }
                     </view>
-                    <text class="legend">× HIT     • MISS     EMPTY UNKNOWN</text>
                   </view>
                 }
                 <view class="board-card">
-                  <view class="board-header"><view><text class="section-title">{{ myFleet() ? 'Your waters' : 'Fleet preview' }}</text><text class="section-detail">{{ myFleet() ? 'Your fleet and incoming shots' : 'Five ships · 17 spaces' }}</text></view><text class="board-tag">{{ myFleet() ? 'DEFEND' : 'SETUP' }}</text></view>
-                  <view class="board">
+                  <view class="board-header">
+                    @if (target) {
+                      <text class="section-title">Your waters</text>
+                      <text class="section-detail">Your ships sunk: {{ sunkCount(fleet) }} of {{ fleet.ships.length }}</text>
+                    } @else {
+                      <view><text class="section-title">{{ myFleet() ? 'Your waters' : 'Fleet preview' }}</text><text class="section-detail">{{ myFleet() ? 'Your fleet and incoming shots' : 'Five ships · 17 spaces' }}</text></view>
+                      <text class="board-tag">{{ myFleet() ? 'DEFEND' : 'SETUP' }}</text>
+                    }
+                  </view>
+                  <view class="board" [class.defense-board]="!!target" testID="battleship-own-board">
                     @for (cell of cells; track cell) {
-                      <view class="cell" [class.ship]="hasShip(fleet, cell)" [class.hit]="isHit(fleet, cell)" [class.miss]="isMiss(fleet, cell)" [accessibilityLabel]="ownLabel(cell)">
-                        <text class="cell-mark">{{ isHit(fleet, cell) ? '×' : isMiss(fleet, cell) ? '•' : hasShip(fleet, cell) ? '■' : '' }}</text>
+                      @let outcome = cellStatus(fleet, cell, 'ship');
+                      <view [class]="'cell ' + outcome" [accessibilityLabel]="cellLabel(cell, outcome, 'water')">
+                        <text class="cell-mark">{{ marks[outcome] }}</text>
                       </view>
                     }
                   </view>
-                  <text class="legend">■ SHIP     × HIT     • MISS</text>
+                  @if (!target) {
+                    <text class="legend">■ SHIP     ✦ SUNK SHIP     × HIT     • MISS</text>
+                  }
                   @if (!myFleet()) {
                     <pressable appSound class="secondary" (press)="shuffleFleet()" accessibilityRole="button" [disabled]="!canDeploy()">
                       <text class="board-tag">Shuffle ships</text>
@@ -164,6 +198,17 @@ function parseState(json: string): BattleshipState {
                     </pressable>
                   }
                 </view>
+              }
+              @if (target) {
+                <view class="battle-key">
+                  <text class="legend">■ SHIP   ✦ SUNK   × HIT   • MISS</text>
+                  @if (gameState()?.winner) {
+                    <text class="legend">◇ UNSHOT SHIP</text>
+                  }
+                </view>
+                @if (gameState()?.winner) {
+                  <text class="section-detail review-hint">Enemy fleet revealed</text>
+                }
               }
               @if (gameState()!.winner && gameState()!.winner === player()) {
                 <pressable appSound class="primary" (press)="reset()" accessibilityRole="button" accessibilityLabel="Start a new game" [accessibilityState]="{ disabled: saving() }"><text class="primary-text">{{ saving() ? 'Starting…' : 'Play again' }}</text></pressable>
@@ -183,13 +228,23 @@ function parseState(json: string): BattleshipState {
   styles: `
     :host { flex: 1; }
     .screen { flex: 1; background-color: #f3f5fb; }
-    .header { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 20px; }
+    .header { flex-direction: row; align-items: center; justify-content: space-between; padding: 6px 20px; }
     .back, .header-spacer { width: 44px; height: 44px; }
     .back { border-radius: 15px; background-color: #e7eafa; justify-content: center; }
     .back-icon { font-size: 30px; text-align: center; color: #464fc2; }
     .header-title { color: #19213e; font-size: 13px; font-weight: 800; letter-spacing: 2px; }
     .body { flex: 1; }
     .content { padding: 20px; padding-bottom: 48px; gap: 18px; }
+    .content.battle { padding: 6px 12px 12px; gap: 8px; }
+    .battle .status { flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 12px; }
+    .battle .status-title { font-size: 17px; flex-shrink: 1; }
+    .battle .board-card { padding: 7px 10px 8px; gap: 4px; border-radius: 16px; }
+    .battle .board-header { margin-bottom: 0; gap: 6px; flex-wrap: wrap; }
+    .battle .section-title { font-size: 15px; }
+    .battle .board-header .section-detail { font-size: 12px; line-height: 16px; }
+    .battle-key { flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 8px; }
+    .battle-key .legend { margin-top: 0; }
+    .review-hint { text-align: center; }
     .hero { padding: 24px; border-radius: 26px; background-color: #343e91; gap: 10px; }
     .eyebrow { color: #c1c9ff; font-size: 10px; font-weight: 800; letter-spacing: 1.4px; }
     .title { color: #ffffff; font-size: 29px; font-weight: 800; }
@@ -203,10 +258,15 @@ function parseState(json: string): BattleshipState {
     .section-title { color: #19213e; font-size: 17px; font-weight: 800; }
     .board-tag { color: #5963bf; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
     .board { flex-direction: row; flex-wrap: wrap; width: 100%; background-color: #e6eaf5; border-radius: 12px; overflow: hidden; }
+    .attack-board { align-self: center; max-width: 320px; }
+    .defense-board { align-self: center; max-width: 200px; border-radius: 8px; }
+    .defense-board .cell-mark { font-size: 12px; }
     .cell { width: 10%; aspect-ratio: 1; align-items: center; justify-content: center; border-width: 1px; border-color: #ffffff; background-color: #e5eafa; }
     .cell.ship { background-color: #8995d9; }
     .cell.hit { background-color: #d66b80; }
     .cell.miss { background-color: #c5d0e7; }
+    .cell.sunk { background-color: #823e5e; }
+    .cell.unshot { background-color: #4c609b; }
     .cell.target:active { background-color: #929feb; transform: scale(0.92); }
     .cell-mark { color: #ffffff; font-size: 16px; font-weight: 800; text-align: center; }
     .legend { color: #78829c; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; margin-top: 6px; }
@@ -233,6 +293,8 @@ function parseState(json: string): BattleshipState {
       .cell.ship { background-color: #737fc2; }
       .cell.hit { background-color: #b94f6a; }
       .cell.miss { background-color: #586681; }
+      .cell.sunk { background-color: #873e63; }
+      .cell.unshot { background-color: #546da9; }
       .notice { background-color: #482737; }
       .notice-title, .notice-text { color: #ffccd5; }
     }
@@ -244,6 +306,7 @@ export class BattleshipComponent implements OnInit, OnDestroy {
   @Input() gameId: number | null = null;
   @Output() back = new EventEmitter<void>();
   readonly cells = Array.from({ length: 100 }, (_, i) => i);
+  protected readonly marks = cellMarks;
   readonly gameState = signal<BattleshipState | null>(null);
   readonly draftFleet = signal<Fleet | null>(null);
   readonly player = signal<Player | null>(null);
@@ -257,7 +320,12 @@ export class BattleshipComponent implements OnInit, OnDestroy {
   private observedGameState: string | null = null;
   private needsReconciliation = false;
 
-  constructor(private gameService: GameService, private http: HttpClient, private polling: PollingService) {}
+  constructor(
+    private gameService: GameService,
+    private http: HttpClient,
+    private polling: PollingService,
+    private sounds: SoundService,
+  ) {}
 
   ngOnInit(): void { this.subscription = this.polling.watch(() => this.refresh()); }
   ngOnDestroy(): void { this.destroyed = true; this.subscription?.unsubscribe(); }
@@ -284,7 +352,7 @@ export class BattleshipComponent implements OnInit, OnDestroy {
       const state = parseState(run.gameState);
       const current = this.gameState();
       if (!current || this.needsReconciliation || state.revision >= current.revision) {
-        this.gameState.set(state);
+        this.applyState(state);
         if (this.myFleet()) this.draftFleet.set(null);
         this.observedGameState = run.gameState;
         this.needsReconciliation = false;
@@ -302,17 +370,27 @@ export class BattleshipComponent implements OnInit, OnDestroy {
 
   myFleet(): Fleet | null { const p = this.player(); return p ? this.gameState()?.fleets[p - 1] ?? null : null; }
   opponentFleet(): Fleet | null { const p = this.player(); return p ? this.gameState()?.fleets[other(p) - 1] ?? null : null; }
-  hasShip(fleet: Fleet, cell: number): boolean { return fleet.ships.some(ship => ship.includes(cell)); }
-  isHit(fleet: Fleet, cell: number): boolean { return fleet.shots.includes(cell) && this.hasShip(fleet, cell); }
-  isMiss(fleet: Fleet, cell: number): boolean { return fleet.shots.includes(cell) && !this.hasShip(fleet, cell); }
   private coordinate(cell: number): string { return `${String.fromCharCode(65 + Math.floor(cell / SIZE))}${cell % SIZE + 1}`; }
-  targetLabel(cell: number): string {
-    const fleet = this.opponentFleet();
-    return `${this.coordinate(cell)}, ${fleet && this.isHit(fleet, cell) ? 'hit' : fleet && this.isMiss(fleet, cell) ? 'miss' : 'unknown'}`;
+  protected cellStatus(fleet: Fleet, cell: number, untouchedShip: 'ship' | 'unshot' | 'empty'): CellStatus {
+    const ship = fleet.ships.find(candidate => candidate.includes(cell));
+    if (!fleet.shots.includes(cell)) return ship ? untouchedShip : 'empty';
+    if (!ship) return 'miss';
+    return shipIsSunk(ship, fleet.shots) ? 'sunk' : 'hit';
   }
-  ownLabel(cell: number): string {
-    const fleet = this.myFleet() ?? this.draftFleet();
-    return `${this.coordinate(cell)}, ${fleet && this.isHit(fleet, cell) ? 'ship hit' : fleet && this.isMiss(fleet, cell) ? 'miss' : fleet && this.hasShip(fleet, cell) ? 'ship' : 'water'}`;
+  protected cellLabel(cell: number, outcome: CellStatus, emptyLabel: 'water' | 'unknown'): string {
+    const label = outcome === 'empty' ? emptyLabel : outcome === 'unshot' ? 'unshot ship' : outcome === 'sunk' ? 'ship sunk' : outcome;
+    return `${this.coordinate(cell)}, ${label}`;
+  }
+  protected sunkCount(fleet: Fleet): number { return fleet.ships.filter(ship => shipIsSunk(ship, fleet.shots)).length; }
+  private applyState(state: BattleshipState): void {
+    const previous = this.gameState();
+    this.gameState.set(state);
+    if (previous && state.revision > previous.revision && state.fleets.some((fleet, index) => {
+      const before = previous.fleets[index];
+      return before && fleet && this.sunkCount(fleet) > this.sunkCount(before);
+    })) {
+      this.sounds.explosion();
+    }
   }
   canDeploy(): boolean {
     const state = this.gameState(), p = this.player();
@@ -369,7 +447,7 @@ export class BattleshipComponent implements OnInit, OnDestroy {
     const updated = { ...target, shots: [...target.shots, cell] };
     const fleets: [Fleet | null, Fleet | null] = [...state.fleets];
     fleets[other(p) - 1] = updated;
-    const won = updated.ships.every(ship => ship.every(square => updated.shots.includes(square)));
+    const won = updated.ships.every(ship => shipIsSunk(ship, updated.shots));
     await this.save({ ...state, fleets, turn: won ? p : other(p), winner: won ? p : null, revision: state.revision + 1 });
   }
   async reset(): Promise<void> {
@@ -386,7 +464,7 @@ export class BattleshipComponent implements OnInit, OnDestroy {
     try {
       await this.gameService.updateGameState(this.coupleId, this.gameId, nextGameState, this.observedGameState);
       if (!this.destroyed) {
-        this.gameState.set(state);
+        this.applyState(state);
         if (this.myFleet()) this.draftFleet.set(null);
         this.observedGameState = nextGameState;
         this.error.set(null);

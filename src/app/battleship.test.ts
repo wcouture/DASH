@@ -1,11 +1,12 @@
 import { HttpClient } from '@angular/common/http';
-import { render, screen, userEvent } from '@ng-native/testing';
+import { render, screen, userEvent, within } from '@ng-native/testing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BattleshipComponent } from './battleship';
 import { GameService } from '../services/GameService';
 import { PollingService } from '../services/PollingService';
+import { SoundService } from '../services/SoundService';
 
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: vi.fn() } }));
 
@@ -14,8 +15,8 @@ describe('BattleshipComponent', () => {
   let http: HttpClient;
   let json: string;
   const run = (state: string) => ({ gameRunId: 1, gameId: 3, coupleId: 7, isActive: true, gameState: state });
-  const component = () => {
-    const result = new BattleshipComponent(game, http, new PollingService());
+  const component = (sounds = new SoundService()) => {
+    const result = new BattleshipComponent(game, http, new PollingService(), sounds);
     result.coupleId = 7;
     result.gameId = 3;
     return result;
@@ -28,6 +29,7 @@ describe('BattleshipComponent', () => {
     c.shuffleFleet();
     return c.deploy();
   };
+  const coordinate = (cell: number) => `${String.fromCharCode(65 + Math.floor(cell / 10))}${cell % 10 + 1}`;
 
   beforeEach(() => {
     json = '{}';
@@ -77,10 +79,10 @@ describe('BattleshipComponent', () => {
     const shipCells = target.ships.flat();
     const miss = Array.from({ length: 100 }, (_, i) => i).find(i => !shipCells.includes(i))!;
     await one.fire(miss);
-    expect(one.isMiss(one.opponentFleet()!, miss)).toBe(true);
+    expect(one.opponentFleet()?.shots).toContain(miss);
     expect(one.canFire(miss)).toBe(false);
     await two.refresh();
-    expect(two.isMiss(two.myFleet()!, miss)).toBe(true);
+    expect(two.myFleet()?.shots).toContain(miss);
     const oneMiss = Array.from({ length: 100 }, (_, i) => i).find(i => !one.myFleet()!.ships.flat().includes(i))!;
     await two.fire(oneMiss);
     await one.refresh();
@@ -89,13 +91,13 @@ describe('BattleshipComponent', () => {
       await one.fire(cell);
       if (cell !== shipCells[shipCells.length - 1]) {
         await two.refresh();
-        const available = Array.from({ length: 100 }, (_, i) => i).find(i => !two.opponentFleet()!.shots.includes(i) && !two.hasShip(two.opponentFleet()!, i))!;
+        const available = Array.from({ length: 100 }, (_, i) => i).find(i => !two.opponentFleet()!.shots.includes(i) && !two.opponentFleet()!.ships.flat().includes(i))!;
         await two.fire(available);
         await one.refresh();
       }
     }
     expect(one.gameState()?.winner).toBe(1);
-    expect(one.isHit(one.opponentFleet()!, shipCells[0])).toBe(true);
+    expect(one.opponentFleet()?.shots).toEqual(expect.arrayContaining(shipCells));
     expect(one.canFire(99)).toBe(false);
     await two.refresh();
     await two.reset();
@@ -107,19 +109,52 @@ describe('BattleshipComponent', () => {
     expect(two.gameState()?.turn).toBe(1);
   });
 
-  it('never reveals an unshot enemy ship in target labels', async () => {
-    const one = component(), two = component();
+  it('marks every square when a ship sinks while keeping other unshot ships hidden', async () => {
+    const attacker = { tap: vi.fn(), explosion: vi.fn() };
+    const defender = new SoundService();
+    const incomingExplosion = vi.spyOn(defender, 'explosion');
+    const one = component(), two = component(defender);
     await loadAs(one, '1');
     await loadAs(two, '2');
     await deploy(one);
     await two.refresh();
     await deploy(two);
-    await one.refresh();
-    const occupied = two.myFleet()!.ships[0][0];
-    expect(one.targetLabel(occupied)).toContain('unknown');
-    expect(one.targetLabel(occupied)).not.toContain('ship');
-    await one.fire(occupied);
-    expect(one.targetLabel(occupied)).toContain('hit');
+    const state = two.gameState()!;
+    const enemy = two.myFleet()!;
+    const [alreadyHit, lastSquare] = enemy.ships[4];
+    const otherShip = enemy.ships[0][0];
+    json = JSON.stringify({ ...state, fleets: [state.fleets[0], { ...enemy, shots: [alreadyHit] }] });
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue('1');
+    const rendered = await render(BattleshipComponent, {
+      componentProperties: { coupleId: 7, gameId: 3 },
+      providers: [
+        { provide: GameService, useValue: game }, { provide: HttpClient, useValue: http },
+        { provide: SoundService, useValue: attacker },
+      ],
+    });
+
+    expect(await screen.findByRole('button', { name: `${coordinate(alreadyHit)}, hit` })).toBeTruthy();
+    expect(attacker.explosion).not.toHaveBeenCalled();
+    expect(screen.queryByText('Command the sea.')).toBeNull();
+    const attack = screen.getByTestId('battleship-attack-board');
+    const defense = screen.getByTestId('battleship-own-board');
+    expect(attack.props['maxWidth']).toBe(320);
+    expect(defense.props['maxWidth']).toBe(200);
+    expect(within(attack).getAllByRole('button')).toHaveLength(100);
+    expect(within(defense).queryAllByRole('button')).toHaveLength(0);
+
+    await userEvent.setup().press(screen.getByRole('button', { name: `${coordinate(lastSquare)}, unknown` }));
+    expect(await screen.findByText('Enemy ships sunk: 1 of 5')).toBeTruthy();
+    for (const cell of [alreadyHit, lastSquare]) {
+      expect(within(screen.getByRole('button', { name: `${coordinate(cell)}, ship sunk` })).getByText('✦')).toBeTruthy();
+    }
+    expect(screen.getByRole('button', { name: `${coordinate(otherShip)}, unknown` })).toBeTruthy();
+    await rendered.instance.refresh();
+    await two.refresh();
+    await two.refresh();
+    expect(attacker.explosion).toHaveBeenCalledOnce();
+    expect(incomingExplosion).toHaveBeenCalledOnce();
+    defender.ngOnDestroy();
   });
 
   it('shows a defeat popup to the losing player without offering a rematch action', async () => {
@@ -130,9 +165,12 @@ describe('BattleshipComponent', () => {
     await deploy(two);
     const state = two.gameState()!;
     const defeated = two.myFleet()!;
+    const enemy = state.fleets[0]!;
+    const [hit, unshot] = enemy.ships[0];
+    const miss = Array.from({ length: 100 }, (_, i) => i).find(i => !enemy.ships.flat().includes(i))!;
     json = JSON.stringify({
       ...state,
-      fleets: [state.fleets[0], { ...defeated, shots: defeated.ships.flat() }],
+      fleets: [{ ...enemy, shots: [hit, miss, ...enemy.ships[4]] }, { ...defeated, shots: defeated.ships.flat() }],
       winner: 1,
       revision: state.revision + 1,
     });
@@ -145,6 +183,12 @@ describe('BattleshipComponent', () => {
     await userEvent.setup().press(screen.getByRole('button', { name: 'Review board' }));
     expect(screen.queryByRole('header', { name: 'Fleet lost' })).toBeNull();
     expect(screen.getByText('Your waters')).toBeTruthy();
+    expect(screen.getByText('Enemy fleet revealed')).toBeTruthy();
+    expect(screen.getByRole('button', { name: `${coordinate(unshot)}, unshot ship` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `${coordinate(hit)}, hit` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `${coordinate(miss)}, miss` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `${coordinate(enemy.ships[4][0])}, ship sunk` })).toBeTruthy();
+    expect(screen.getByText('Your ships sunk: 5 of 5')).toBeTruthy();
   });
 
   it('ignores polling responses started before a write and older later snapshots', async () => {

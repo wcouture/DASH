@@ -10,18 +10,21 @@ import { environment } from '../environment';
 import { PollingService } from '../services/PollingService';
 import { catchError, concatMap, EMPTY, from, Observable, Subscription, tap } from 'rxjs';
 import { SoundFeedbackDirective, SoundService } from '../services/SoundService';
+import { BackgroundSurfaceDirective } from './shared/app-backdrop';
+import { BackgroundMenu } from './shared/background-menu';
 
 @Component({
-  imports: [Pressable, SafeAreaProvider, SafeAreaView, Text, View, ScrollView, CommonModule, SoundFeedbackDirective],
+  imports: [Pressable, SafeAreaProvider, SafeAreaView, Text, View, ScrollView, CommonModule, SoundFeedbackDirective, BackgroundSurfaceDirective, BackgroundMenu],
   selector: 'app-registered-uncoupled',
   template: `
     <safe-area-provider>
-      <safe-area-view class="screen">
+      <safe-area-view class="screen" appBackgroundSurface>
         <view class="body">
           <view class="brand-row">
             <view class="brand-mark"><text class="brand-symbol">✦</text></view>
             <text class="brand-name">DASH</text>
             <view class="step-pill"><text class="step-text">STEP 02</text></view>
+            <app-background-menu />
           </view>
 
           <view class="intro">

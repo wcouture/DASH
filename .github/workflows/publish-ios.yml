@@ -57,21 +57,11 @@ jobs:
             BUILD_TYPE="preview"
           fi
           
-          npx eas build --platform ios --profile ${BUILD_TYPE} --wait
-
-      - name: Create GitHub Release (if production build from push)
-        if: github.event_name == 'push' && success()
-        uses: softprops/action-gh-release@v1
-        with:
-          files: |
-            dist/**/*.ipa
-          tag_name: ios-build-${{ github.run_id }}
-          body: |
-            iOS app build ${{ github.run_id }}
-            Branch: ${{ github.ref }}
-            Commit: ${{ github.sha }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          if [ "${BUILD_TYPE}" == "production" ]; then
+            npx eas build --platform ios --profile production --non-interactive --auto-submit --wait
+          else
+            npx eas build --platform ios --profile "${BUILD_TYPE}" --non-interactive --wait
+          fi
 
       - name: Notify on failure
         if: failure()

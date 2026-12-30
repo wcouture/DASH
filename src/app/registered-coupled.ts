@@ -10,21 +10,26 @@ import { GameListComponent } from './game-list';
 import { QuestionWithAnswers } from '../models/Question';
 import { environment } from '../environment';
 import { SoundFeedbackDirective } from '../services/SoundService';
+import { BackgroundSurfaceDirective } from './shared/app-backdrop';
+import { BackgroundMenu } from './shared/background-menu';
 
 type ViewState = 'home' | 'questions' | 'answer' | 'games';
 
 @Component({
-  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, QuestionListView, QuestionAnswerView, GameListComponent, SoundFeedbackDirective],
+  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, QuestionListView, QuestionAnswerView, GameListComponent, SoundFeedbackDirective, BackgroundSurfaceDirective, BackgroundMenu],
   selector: 'app-registered-coupled',
   template: `
     <safe-area-provider>
-      <safe-area-view class="screen" [class.home-screen]="currentView() === 'home'">
+      <safe-area-view class="screen" appBackgroundSurface [class.home-screen]="currentView() === 'home'">
         @if (currentView() === 'home') {
           <scroll-view class="home-scroll" contentContainerClass="body">
             <view class="home-intro">
-              <view class="eyebrow-row">
-                <view class="eyebrow-dot"></view>
-                <text class="eyebrow">YOUR SPACE, TOGETHER</text>
+              <view class="home-top">
+                <view class="eyebrow-row">
+                  <view class="eyebrow-dot"></view>
+                  <text class="eyebrow">YOUR SPACE, TOGETHER</text>
+                </view>
+                <app-background-menu />
               </view>
               <text class="title">Your Partner</text>
               <text class="subtitle">A little more connection, every day.</text>
@@ -140,7 +145,6 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
     }
     .home-scroll {
       flex: 1;
-      background-color: #f3f5fc;
     }
     .body {
       padding: 28px 22px 40px;
@@ -149,6 +153,12 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
     .home-intro {
       gap: 7px;
       animation: rise-in 450ms ease-out;
+    }
+    .home-top {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
     .eyebrow-row {
       flex-direction: row;
@@ -406,7 +416,6 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
         background-color: #101014;
       }
       .home-screen { background-color: #0c1020; }
-      .home-scroll { background-color: #0c1020; }
       .title, .section-title { color: #f5f6ff; }
       .subtitle, .action-subtitle { color: #a7b0cd; }
       .eyebrow, .section-kicker { color: #aab8ff; }

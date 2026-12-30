@@ -23,19 +23,24 @@ test('plays quiet sounds without interrupting other audio and releases players',
   const service = new SoundService();
   const tap = vi.mocked(createAudioPlayer).mock.results[0].value;
   const success = vi.mocked(createAudioPlayer).mock.results[1].value;
+  const explosion = vi.mocked(createAudioPlayer).mock.results[2].value;
 
   service.tap();
   service.success();
+  service.explosion();
   await vi.waitFor(() => {
     expect(tap.play).toHaveBeenCalled();
     expect(success.play).toHaveBeenCalled();
+    expect(explosion.play).toHaveBeenCalledOnce();
   });
   expect(setAudioModeAsync).toHaveBeenCalledWith(expect.objectContaining({
     playsInSilentMode: false,
     interruptionMode: 'mixWithOthers',
   }));
   expect(tap.seekTo).toHaveBeenCalledWith(0);
+  expect(explosion.seekTo).toHaveBeenCalledWith(0);
   service.ngOnDestroy();
   expect(tap.remove).toHaveBeenCalledOnce();
   expect(success.remove).toHaveBeenCalledOnce();
+  expect(explosion.remove).toHaveBeenCalledOnce();
 });

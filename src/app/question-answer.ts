@@ -7,12 +7,13 @@ import { environment } from '../environment';
 import { PollingService } from '../services/PollingService';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { SoundFeedbackDirective } from '../services/SoundService';
+import { BackgroundSurfaceDirective } from './shared/app-backdrop';
 
 @Component({
-  imports: [View, Text, Pressable, ScrollView, TextInput, SoundFeedbackDirective],
+  imports: [View, Text, Pressable, ScrollView, TextInput, SoundFeedbackDirective, BackgroundSurfaceDirective],
   selector: 'app-question-answer',
   template: `
-    <view class="screen">
+    <view class="screen" appBackgroundSurface>
       <view class="header">
         <text class="eyebrow">A MOMENT TO CONNECT</text>
         <text class="header-title">{{ questionValue()?.text }}</text>

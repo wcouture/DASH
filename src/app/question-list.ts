@@ -15,6 +15,7 @@ import { environment } from '../environment';
 import { PollingService } from '../services/PollingService';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { SoundFeedbackDirective } from '../services/SoundService';
+import { BackgroundSurfaceDirective } from './shared/app-backdrop';
 
 interface QuestionListItem {
   slot: string;
@@ -23,6 +24,7 @@ interface QuestionListItem {
 
 @Component({
   imports: [
+    BackgroundSurfaceDirective,
     SafeAreaProvider,
     SafeAreaView,
     View,
@@ -34,7 +36,7 @@ interface QuestionListItem {
   selector: 'app-question-list',
   template: `
     <safe-area-provider>
-      <safe-area-view class="screen">
+      <safe-area-view class="screen" appBackgroundSurface>
         <view class="header">
           <text class="eyebrow">A MOMENT TO CONNECT</text>
           <text class="header-title">Daily Questions</text>

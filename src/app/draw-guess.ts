@@ -9,6 +9,7 @@ import { GameService } from '../services/GameService';
 import { PollingService } from '../services/PollingService';
 import { SoundFeedbackDirective } from '../services/SoundService';
 import { GameResultComponent } from './game-result';
+import { BackgroundSurfaceDirective } from './shared/app-backdrop';
 
 type Player = 1 | 2;
 const INKS = {
@@ -63,11 +64,11 @@ function parseState(json: string): DrawingState {
 
 @Component({
   selector: 'app-draw-guess',
-  imports: [SafeAreaProvider, SafeAreaView, ScrollView, View, Text, TextInput, Pressable, SoundFeedbackDirective, GameResultComponent],
+  imports: [SafeAreaProvider, SafeAreaView, ScrollView, View, Text, TextInput, Pressable, SoundFeedbackDirective, GameResultComponent, BackgroundSurfaceDirective],
   host: { style: 'flex: 1' },
   template: `
     <safe-area-provider>
-      <safe-area-view class="screen">
+      <safe-area-view class="screen" appBackgroundSurface>
         <view class="header">
           <pressable appSound class="back" (press)="handleBack()" accessibilityRole="button" accessibilityLabel="Back to games"
             [accessibilityState]="{ disabled: hasUnsaved() && !error() }"><text class="back-icon">‹</text></pressable>
