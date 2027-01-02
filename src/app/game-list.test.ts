@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen } from '@ng-native/testing';
+import { ColorScheme } from '@ng-native/device';
 import { GameListComponent } from './game-list';
+import { AppearanceTheme } from './shared/appearance-theme';
 import { GameService } from '../services/GameService';
 import { PollingService } from '../services/PollingService';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -35,6 +37,24 @@ describe('GameListComponent', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByText('Games')).toBeDefined();
+  });
+
+  it.each([
+    ['light', '#d3eaf9', '#f9dce6'],
+    ['dark', '#192e43', '#372333'],
+  ])('updates the games back button when the palette changes in %s mode', async (scheme, ocean, rose) => {
+    const view = await render('<app-game-list [appTheme]="palette" />', {
+      imports: [GameListComponent, AppearanceTheme],
+      componentProperties: { palette: 'ocean' },
+      providers: [
+        { provide: GameService, useValue: gameService },
+        { provide: ColorScheme.SOURCE, useValue: { current: () => scheme, subscribe: () => () => {} } },
+      ],
+    });
+    const backColor = () => screen.getByRole('button', { name: 'Back to home' }).props['backgroundColor'];
+    expect(backColor()).toBe(ocean);
+    await view.rerender({ componentProperties: { palette: 'rose' } });
+    expect(backColor()).toBe(rose);
   });
 
   it('displays games in list', async () => {

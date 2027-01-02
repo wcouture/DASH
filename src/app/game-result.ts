@@ -30,22 +30,22 @@ import { SoundFeedbackDirective } from '../services/SoundService';
   `,
   styles: `
     .overlay { flex: 1; background-color: rgba(16, 19, 40, 0.72); }
-    .card { width: 100%; max-width: 420px; padding: 26px; gap: 14px; align-items: center; border-radius: 28px; background-color: #fff; border-width: 1px; border-color: #e1e5f9; }
-    .badge { padding: 8px 14px; border-radius: 18px; background-color: #eceeff; }
-    .badge-text { color: #454ca8; font-size: 11px; font-weight: 800; letter-spacing: 1.5px; }
+    .card { width: 100%; max-width: 420px; padding: 26px; gap: 14px; align-items: center; border-radius: 28px; background-color: var(--dash-surface, #fff); border-width: 1px; border-color: var(--dash-outline, #e1e5f9); }
+    .badge { padding: 8px 14px; border-radius: 18px; background-color: var(--dash-soft, #eceeff); }
+    .badge-text { color: var(--dash-ink, #454ca8); font-size: 11px; font-weight: 800; letter-spacing: 1.5px; }
     .title { color: #202748; font-size: 29px; font-weight: 800; text-align: center; }
     .detail { color: #56617c; font-size: 15px; line-height: 22px; text-align: center; margin-bottom: 6px; }
-    .primary, .secondary { width: 100%; padding: 14px; border-radius: 15px; align-items: center; background-color: #505bd0; }
-    .secondary { background-color: #edefff; }
+    .primary, .secondary { width: 100%; padding: 14px; border-radius: 15px; align-items: center; background-color: var(--dash-primary, #505bd0); }
+    .secondary { background-color: var(--dash-soft, #edefff); }
     .primary-text, .secondary-text { color: #fff; font-size: 15px; font-weight: 800; text-align: center; }
-    .secondary-text { color: #454ca8; }
+    .secondary-text { color: var(--dash-ink, #454ca8); }
     .primary:active, .secondary:active { opacity: 0.75; }
     @media (prefers-color-scheme: dark) {
-      .card { background-color: #1b2038; border-color: #353e62; }
+      .card { background-color: var(--dash-surface, #1b2038); border-color: var(--dash-outline, #353e62); }
       .title { color: #f3f5ff; }
       .detail { color: #b6bfd9; }
-      .badge, .secondary { background-color: #2a3153; }
-      .badge-text, .secondary-text { color: #c1c7ff; }
+      .badge, .secondary { background-color: var(--dash-soft, #2a3153); }
+      .badge-text, .secondary-text { color: var(--dash-ink, #c1c7ff); }
     }
   `,
 })

@@ -18,6 +18,19 @@ test('plays feedback on native button presses', async () => {
   expect(sounds.tap).toHaveBeenCalledOnce();
 });
 
+test('a rapid switch or Off cancels pending music starts', async () => {
+  vi.mocked(createAudioPlayer).mockClear();
+  const service = new SoundService();
+  await Promise.all([service.setAmbient('cafe-keys'), service.setAmbient('sunroom')]);
+  expect(createAudioPlayer).toHaveBeenCalledTimes(4);
+  const player = vi.mocked(createAudioPlayer).mock.results[3].value;
+  await Promise.all([service.setAmbient('after-rain'), service.setAmbient('off')]);
+  expect(player.pause).toHaveBeenCalledBefore(player.remove);
+  expect(player.release).toHaveBeenCalledOnce();
+  expect(createAudioPlayer).toHaveBeenCalledTimes(4);
+  service.ngOnDestroy();
+});
+
 test('plays quiet sounds without interrupting other audio and releases players', async () => {
   vi.mocked(createAudioPlayer).mockClear();
   const service = new SoundService();

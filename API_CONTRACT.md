@@ -1,4 +1,4 @@
-# DASH Daily Questions API
+# DASH API contract
 
 The API uses camelCase JSON property names and numeric IDs. The source of truth is
 the controllers and models in `DASH-API`.
@@ -7,6 +7,24 @@ the controllers and models in `DASH-API`.
 
 `GET /couple/find/{userId}` returns `{ "coupleId": 123 }` when the user
 belongs to a couple, or `404 Not Found` when no couple is found.
+
+## Shared anniversary
+
+`GET /couple/{userId}` includes nullable `createdDate` and `anniversaryDate` fields.
+`anniversaryDate` is a calendar date (`YYYY-MM-DD`), not a timestamp. An unset
+anniversary falls back to `createdDate` when it is available. Legacy couples
+without a recorded creation date can set an anniversary to show the counter.
+
+`PATCH /couple/{coupleId}/anniversary` accepts
+`{ "userId": 1, "anniversaryDate": "2022-05-14" }` and returns
+`{ "anniversaryDate": "2022-05-14" }`. Send an explicit `null` to clear it.
+Invalid or future dates return `400`; a missing couple or nonmember ID returns
+`404`. The member check uses the API's existing numeric user IDs and does not
+authenticate the caller.
+
+Deploy the API and apply its EF Core migration before using Couple Settings in the app.
+DASH-API applies migrations at startup. The migration expects the checked-in legacy
+`Couples` schema and leaves missing creation dates unset rather than inventing them.
 
 ## Get questions
 

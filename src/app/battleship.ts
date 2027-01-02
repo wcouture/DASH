@@ -230,8 +230,8 @@ function parseState(json: string): BattleshipState {
     .screen { flex: 1; background-color: #f3f5fb; }
     .header { flex-direction: row; align-items: center; justify-content: space-between; padding: 6px 20px; }
     .back, .header-spacer { width: 44px; height: 44px; }
-    .back { border-radius: 15px; background-color: #e7eafa; justify-content: center; }
-    .back-icon { font-size: 30px; text-align: center; color: #464fc2; }
+    .back { border-radius: 15px; background-color: var(--dash-soft, #e7eafa); justify-content: center; }
+    .back-icon { font-size: 30px; text-align: center; color: var(--dash-ink, #464fc2); }
     .header-title { color: #19213e; font-size: 13px; font-weight: 800; letter-spacing: 2px; }
     .body { flex: 1; }
     .content { padding: 20px; padding-bottom: 48px; gap: 18px; }
@@ -245,18 +245,18 @@ function parseState(json: string): BattleshipState {
     .battle-key { flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 8px; }
     .battle-key .legend { margin-top: 0; }
     .review-hint { text-align: center; }
-    .hero { padding: 24px; border-radius: 26px; background-color: #343e91; gap: 10px; }
+    .hero { padding: 24px; border-radius: 26px; background-color: var(--dash-deep, #343e91); gap: 10px; }
     .eyebrow { color: #c1c9ff; font-size: 10px; font-weight: 800; letter-spacing: 1.4px; }
     .title { color: #ffffff; font-size: 29px; font-weight: 800; }
     .subtitle { color: #dce1ff; font-size: 14px; line-height: 21px; }
     .identity { color: #ffffff; font-size: 11px; font-weight: 700; letter-spacing: 1px; margin-top: 8px; }
-    .status, .board-card, .briefing, .notice { background-color: #ffffff; border-radius: 22px; padding: 20px; gap: 8px; }
-    .status-label { color: #5963bf; font-size: 10px; font-weight: 800; letter-spacing: 1.3px; }
+    .status, .board-card, .briefing, .notice { background-color: var(--dash-surface, #ffffff); border-radius: 22px; padding: 20px; gap: 8px; }
+    .status-label { color: var(--dash-ink, #5963bf); font-size: 10px; font-weight: 800; letter-spacing: 1.3px; }
     .status-title { color: #19213e; font-size: 21px; font-weight: 800; }
     .status-detail, .section-detail { color: #6b7590; font-size: 13px; line-height: 19px; }
     .board-header { flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .section-title { color: #19213e; font-size: 17px; font-weight: 800; }
-    .board-tag { color: #5963bf; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
+    .board-tag { color: var(--dash-ink, #5963bf); font-size: 10px; font-weight: 800; letter-spacing: 1px; }
     .board { flex-direction: row; flex-wrap: wrap; width: 100%; background-color: #e6eaf5; border-radius: 12px; overflow: hidden; }
     .attack-board { align-self: center; max-width: 320px; }
     .defense-board { align-self: center; max-width: 200px; border-radius: 8px; }
@@ -270,7 +270,7 @@ function parseState(json: string): BattleshipState {
     .cell.target:active { background-color: #929feb; transform: scale(0.92); }
     .cell-mark { color: #ffffff; font-size: 16px; font-weight: 800; text-align: center; }
     .legend { color: #78829c; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; margin-top: 6px; }
-    .primary, .retry { background-color: #505bd0; border-radius: 16px; padding: 17px; align-items: center; }
+    .primary, .retry { background-color: var(--dash-primary, #505bd0); border-radius: 16px; padding: 17px; align-items: center; }
     .primary-text, .retry-text { color: #ffffff; font-size: 15px; font-weight: 800; }
     .secondary { padding: 12px; align-items: center; }
     .primary:active, .retry:active, .back:active { opacity: 0.8; transform: scale(0.98); }
@@ -283,10 +283,10 @@ function parseState(json: string): BattleshipState {
     @media (prefers-color-scheme: dark) {
       .screen { background-color: #0d1020; }
       .header-title, .status-title, .section-title { color: #f3f5ff; }
-      .back { background-color: #202744; }
-      .back-icon, .status-label, .board-tag { color: #aab4ff; }
-      .hero { background-color: #303b83; }
-      .status, .board-card, .briefing { background-color: #1a2138; }
+      .back { background-color: var(--dash-soft, #202744); }
+      .back-icon, .status-label, .board-tag { color: var(--dash-ink, #aab4ff); }
+      .hero { background-color: var(--dash-deep, #303b83); }
+      .status, .board-card, .briefing { background-color: var(--dash-surface, #1a2138); }
       .status-detail, .section-detail, .loading, .legend { color: #a4aec7; }
       .board { background-color: #252e49; }
       .cell { background-color: #303b59; border-color: #1a2138; }

@@ -14,13 +14,13 @@ import { BackgroundSurfaceDirective } from './shared/app-backdrop';
   selector: 'app-question-answer',
   template: `
     <view class="screen" appBackgroundSurface>
-      <view class="header">
-        <text class="eyebrow">A MOMENT TO CONNECT</text>
-        <text class="header-title">{{ questionValue()?.text }}</text>
-        <text class="header-hint">Take your time. There is no wrong answer.</text>
-      </view>
-      
-      <scroll-view class="content-scroll">
+      <scroll-view class="content-scroll" testID="answer-scroll" contentInsetAdjustmentBehavior="never"
+        [automaticallyAdjustKeyboardInsets]="true" keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+        <view class="header">
+          <text class="eyebrow">A MOMENT TO CONNECT</text>
+          <text class="header-title">{{ questionValue()?.text }}</text>
+          <text class="header-hint">Take your time. There is no wrong answer.</text>
+        </view>
         <view class="content">
           <!-- Partner's Answer (if available) -->
           @if (partnerAnswer()) {
@@ -66,33 +66,33 @@ import { BackgroundSurfaceDirective } from './shared/app-backdrop';
     }
     .screen { flex: 1; background-color: #f3f5fb; }
     .header { padding: 32px 22px 24px; gap: 10px; }
-    .eyebrow { color: #5963bf; font-size: 11px; font-weight: 700; letter-spacing: 1.3px; }
+    .eyebrow { color: var(--dash-ink, #5963bf); font-size: 11px; font-weight: 700; letter-spacing: 1.3px; }
     .header-title { color: #171e36; font-size: 27px; font-weight: 700; line-height: 34px; }
     .header-hint { color: #66708a; font-size: 14px; line-height: 21px; }
     .content-scroll { flex: 1; }
     .content { padding: 0 20px 28px; gap: 14px; }
-    .answer-section, .answer-input-section { background-color: #ffffff; border-radius: 22px; border-width: 1px; border-color: #e2e7f2; padding: 20px; gap: 12px; }
-    .answer-label { color: #5963bf; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
-    .answer-box { background-color: #f1f3fa; border-radius: 15px; padding: 16px; min-height: 100px; }
-    .answer-box.locked { background-color: #edf0fb; }
+    .answer-section, .answer-input-section { background-color: var(--dash-surface, #ffffff); border-radius: 22px; border-width: 1px; border-color: var(--dash-outline, #e2e7f2); padding: 20px; gap: 12px; }
+    .answer-label { color: var(--dash-ink, #5963bf); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+    .answer-box { background-color: var(--dash-soft, #f1f3fa); border-radius: 15px; padding: 16px; min-height: 100px; }
+    .answer-box.locked { background-color: var(--dash-soft, #edf0fb); }
     .answer-text { color: #26304c; font-size: 16px; line-height: 24px; }
-    .text-input { background-color: #f6f7fc; border-width: 1px; border-color: #dce2f1; border-radius: 15px; padding: 16px; font-size: 16px; color: #1a2240; min-height: 120px; text-align-vertical: top; }
+    .text-input { background-color: var(--dash-soft, #f6f7fc); border-width: 1px; border-color: var(--dash-outline, #dce2f1); border-radius: 15px; padding: 16px; font-size: 16px; color: #1a2240; min-height: 120px; text-align-vertical: top; }
     .text-input::placeholder { color: #727c96; }
-    .text-input:focus { border-color: #6672df; }
-    .submit-button { background-color: #505bd0; border-radius: 15px; padding: 16px; align-items: center; margin-top: 12px; transition: transform 140ms ease, opacity 140ms ease; }
+    .text-input:focus { border-color: var(--dash-ink, #6672df); }
+    .submit-button { background-color: var(--dash-primary, #505bd0); border-radius: 15px; padding: 16px; align-items: center; margin-top: 12px; transition: transform 140ms ease, opacity 140ms ease; }
     .submit-button:active { transform: scale(0.98); opacity: 0.85; }
     .submit-button-text { color: #ffffff; font-size: 16px; font-weight: 700; }
     @media (prefers-color-scheme: dark) {
       .screen { background-color: #0d1020; }
       .header-title { color: #f3f5ff; }
-      .eyebrow, .answer-label { color: #aab4ff; }
+      .eyebrow, .answer-label { color: var(--dash-ink, #aab4ff); }
       .header-hint { color: #a4aec7; }
-      .answer-section, .answer-input-section { background-color: #171d32; border-color: #2a3451; }
-      .answer-box, .answer-box.locked, .text-input { background-color: #222b44; }
+      .answer-section, .answer-input-section { background-color: var(--dash-surface, #171d32); border-color: var(--dash-outline, #2a3451); }
+      .answer-box, .answer-box.locked, .text-input { background-color: var(--dash-soft, #222b44); }
       .answer-text, .text-input { color: #eef1ff; }
-      .text-input { border-color: #394563; }
+      .text-input { border-color: var(--dash-outline, #394563); }
       .text-input::placeholder { color: #a4aec7; }
-      .text-input:focus { border-color: #aab4ff; }
+      .text-input:focus { border-color: var(--dash-ink, #aab4ff); }
     }
     @media (prefers-reduced-motion: reduce) { .submit-button { transition: none; } .submit-button:active { transform: none; } }
   `,

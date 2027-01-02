@@ -102,18 +102,18 @@ import { BackgroundMenu } from './shared/background-menu';
     .count-badge { min-width: 29px; height: 29px; padding: 0 8px; border-radius: 15px; background-color: #eae5f5; align-items: center; justify-content: center; }
     .count-text { color: #6b59b4; font-size: 12px; font-weight: 800; }
     .list-container { flex: 1; }
-    .person-card { flex-direction: row; align-items: center; gap: 12px; padding: 13px; margin-bottom: 8px; background-color: #ffffff; border-width: 1px; border-color: #eae6f0; border-radius: 18px; transition: transform 160ms ease, opacity 160ms ease, background-color 160ms ease; }
+    .person-card { flex-direction: row; align-items: center; gap: 12px; padding: 13px; margin-bottom: 8px; background-color: var(--dash-surface, #ffffff); border-width: 1px; border-color: var(--dash-outline, #eae6f0); border-radius: 18px; transition: transform 160ms ease, opacity 160ms ease, background-color 160ms ease; }
     .person-card:active { transform: scale(0.98); opacity: 0.78; }
-    .avatar { width: 44px; height: 44px; border-radius: 15px; align-items: center; justify-content: center; background-color: #eee9fa; }
-    .avatar-text { color: #705fb0; font-size: 21px; font-weight: 700; }
+    .avatar { width: 44px; height: 44px; border-radius: 15px; align-items: center; justify-content: center; background-color: var(--dash-soft, #eee9fa); }
+    .avatar-text { color: var(--dash-ink, #705fb0); font-size: 21px; font-weight: 700; }
     .person-copy { flex: 1; gap: 3px; }
     .person-name { color: #25213b; font-size: 15px; font-weight: 700; }
     .person-hint { color: #918a9c; font-size: 12px; }
-    .action-circle { width: 34px; height: 34px; border-radius: 17px; align-items: center; justify-content: center; background-color: #f4f1fa; }
-    .action-arrow { color: #6b59b4; font-size: 19px; font-weight: 700; }
-    .request-card { background-color: #f1edf9; border-color: #e5dcf5; }
-    .request-avatar { background-color: #e1d7f5; }
-    .request-action { background-color: #ffffff; }
+    .action-circle { width: 34px; height: 34px; border-radius: 17px; align-items: center; justify-content: center; background-color: var(--dash-soft, #f4f1fa); }
+    .action-arrow { color: var(--dash-ink, #6b59b4); font-size: 19px; font-weight: 700; }
+    .request-card { background-color: var(--dash-soft, #f1edf9); border-color: var(--dash-outline, #e5dcf5); }
+    .request-avatar { background-color: var(--dash-surface, #e1d7f5); }
+    .request-action { background-color: var(--dash-surface, #ffffff); }
     .empty-card { padding: 16px; border-width: 1px; border-color: #eae6f0; border-radius: 16px; background-color: #fdfcfb; }
     .empty-text { color: #8a8494; font-size: 13px; line-height: 19px; }
     @keyframes reveal {
@@ -130,11 +130,11 @@ import { BackgroundMenu } from './shared/background-menu';
       .section-description, .person-hint, .empty-text { color: #aaa2b5; }
       .step-pill, .count-badge, .feedback { background-color: #393149; }
       .feedback-text { color: #dfd4ff; }
-      .person-card, .empty-card { background-color: #24212f; border-color: #383344; }
-      .avatar, .action-circle { background-color: #393149; }
-      .avatar-text, .action-arrow { color: #cbbcff; }
-      .request-card { background-color: #30283e; border-color: #4a3c60; }
-      .request-avatar, .request-action { background-color: #473959; }
+      .person-card, .empty-card { background-color: var(--dash-surface, #24212f); border-color: var(--dash-outline, #383344); }
+      .avatar, .action-circle { background-color: var(--dash-soft, #393149); }
+      .avatar-text, .action-arrow { color: var(--dash-ink, #cbbcff); }
+      .request-card { background-color: var(--dash-soft, #30283e); border-color: var(--dash-outline, #4a3c60); }
+      .request-avatar, .request-action { background-color: var(--dash-surface, #473959); }
     }
     @media (prefers-reduced-motion: reduce) {
       .person-card { transition: none; }
@@ -217,6 +217,28 @@ export class RegisteredUncoupledView implements OnInit, OnDestroy {
   private async loadCurrentUserId(): Promise<void> {
     try {
       const userId = await AsyncStorage.getItem('userId');
+
+      var isError = false;
+      const user = await new Promise<User>((resolve) => {
+        this.http
+          .get<User>(`${environment.apiUrl}/user/${userId}`)
+          .subscribe({
+            next: (user) => resolve(user),
+            error: (err) => {
+              console.error('Failed to fetch current user:', err);
+              isError = true;
+              resolve(null as unknown as User);
+            },
+          });
+      });
+
+      if (!isError && !user) {
+        console.error('Current user not found');
+        await AsyncStorage.removeItem('userId');
+        this.userCoupled.emit();
+      }
+
+
       this.currentUserId.set(userId);
     } catch (err) {
       console.error('Error loading current user ID:', err);

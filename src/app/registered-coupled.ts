@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, computed, EventEmitter, OnInit, Output, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView } from '@ng-native/components';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -12,15 +12,16 @@ import { environment } from '../environment';
 import { SoundFeedbackDirective } from '../services/SoundService';
 import { BackgroundSurfaceDirective } from './shared/app-backdrop';
 import { BackgroundMenu } from './shared/background-menu';
+import { calendarDay, CoupleSettings, todayCalendarDay } from './shared/couple-settings';
 
-type ViewState = 'home' | 'questions' | 'answer' | 'games';
+type ViewState = 'home' | 'questions' | 'answer' | 'games' | 'settings';
 
 @Component({
-  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, QuestionListView, QuestionAnswerView, GameListComponent, SoundFeedbackDirective, BackgroundSurfaceDirective, BackgroundMenu],
+  imports: [SafeAreaProvider, SafeAreaView, Text, View, Pressable, ScrollView, QuestionListView, QuestionAnswerView, GameListComponent, SoundFeedbackDirective, BackgroundSurfaceDirective, BackgroundMenu, CoupleSettings],
   selector: 'app-registered-coupled',
   template: `
     <safe-area-provider>
-      <safe-area-view class="screen" appBackgroundSurface [class.home-screen]="currentView() === 'home'">
+      <safe-area-view class="screen" appBackgroundSurface [class.home-screen]="currentView() === 'home' || currentView() === 'settings'">
         @if (currentView() === 'home') {
           <scroll-view class="home-scroll" contentContainerClass="body">
             <view class="home-intro">
@@ -63,14 +64,22 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
                 <text class="loading">Loading partner information...</text>
               }
 
-              @if (daysTogether() > 0) {
+              @let days = daysTogether();
+              @if (days !== null) {
                 <view class="days-together">
-                  <text class="days-number">{{ daysTogether() }}</text>
+                  <text class="days-number">{{ days }}</text>
                   <view class="days-copy">
                     <text class="days-label">Days Together</text>
                     <text class="days-caption">and counting</text>
                   </view>
                 </view>
+              }
+              @if (loadedCouple()) {
+                <pressable appSound class="settings-link" (press)="navigateTo('settings')" accessibilityRole="button"
+                  accessibilityLabel="Couple settings">
+                  <text class="days-label">Couple settings</text>
+                  <text class="days-caption">›</text>
+                </pressable>
               }
             </view>
 
@@ -98,6 +107,13 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
             </view>
           </scroll-view>
         }
+        @else if (currentView() === 'settings') {
+          @let couple = loadedCouple();
+          @if (couple) {
+            <app-couple-settings [coupleId]="couple.coupleId" [userId]="couple.userId"
+              [joinedOn]="joinedOn()" [anniversaryDate]="anniversaryDate()" (back)="navigateTo('home')" (saved)="datingDateSaved($event)" />
+          }
+        }
         @else if (currentView() === 'games') {
           <app-game-list 
             [coupleId]="parsedCoupleId()"
@@ -106,7 +122,7 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
         }
         @else if (currentView() === 'questions') {
           <view class="header-bar">
-            <pressable appSound (press)="navigateTo('home')" accessibilityRole="button" accessibilityLabel="Back to home">
+            <pressable appSound class="back-control" (press)="navigateTo('home')" accessibilityRole="button" accessibilityLabel="Back to home">
               <text class="back-button">‹</text>
             </pressable>
             <text class="header-title">Questions</text>
@@ -116,7 +132,7 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
         }
         @else if (currentView() === 'answer' && selectedQuestion()) {
           <view class="header-bar">
-            <pressable appSound (press)="navigateTo('questions')" accessibilityRole="button" accessibilityLabel="Back to questions">
+            <pressable appSound class="back-control" (press)="navigateTo('questions')" accessibilityRole="button" accessibilityLabel="Back to questions">
               <text class="back-button">‹</text>
             </pressable>
             <text class="header-title">Answer Question</text>
@@ -170,10 +186,10 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
       width: 7px;
       height: 7px;
       border-radius: 4px;
-      background-color: #5b65d8;
+      background-color: var(--dash-ink, #5b65d8);
     }
     .eyebrow, .section-kicker {
-      color: #5865ac;
+      color: var(--dash-ink, #5865ac);
       font-size: 10px;
       font-weight: 700;
       letter-spacing: 1.5px;
@@ -192,12 +208,12 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
     .connection-card {
       position: relative;
       overflow: hidden;
-      background-color: #242f6a;
-      background-image: linear-gradient(135deg, #303f8d, #20264f);
+      background-color: var(--dash-primary, #242f6a);
+      background-image: linear-gradient(135deg, var(--dash-primary, #303f8d), var(--dash-deep, #20264f));
       border-radius: 26px;
       padding: 24px;
       border-width: 1px;
-      border-color: #5865a1;
+      border-color: var(--dash-outline, #5865a1);
       animation: rise-in 550ms ease-out;
     }
     .card-orb {
@@ -255,7 +271,7 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
     .person {
       flex-grow: 1;
       flex-basis: 110px;
-      background-color: #414d86;
+      background-color: var(--dash-deep, #414d86);
       border-radius: 16px;
       border-width: 1px;
       border-color: #6571a6;
@@ -306,6 +322,17 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
       color: #c8d1f6;
       font-size: 12px;
     }
+    .settings-link {
+      align-self: flex-start;
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 0 12px;
+      margin-top: 12px;
+      border-radius: 12px;
+      background-color: var(--dash-deep, #414d86);
+    }
     .explore {
       gap: 10px;
       animation: rise-in 650ms ease-out;
@@ -321,10 +348,10 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
       flex-direction: row;
       align-items: center;
       gap: 14px;
-      background-color: #ffffff;
+      background-color: var(--dash-surface, #ffffff);
       border-radius: 20px;
       border-width: 1px;
-      border-color: #e2e6f4;
+      border-color: var(--dash-outline, #e2e6f4);
       padding: 15px;
       transition: transform 160ms ease-out, opacity 160ms ease-out;
     }
@@ -340,13 +367,13 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
       border-radius: 15px;
     }
     .questions-icon {
-      background-color: #e9ebff;
+      background-color: var(--dash-soft, #e9ebff);
     }
     .games-icon {
-      background-color: #e5efff;
+      background-color: var(--dash-soft, #e5efff);
     }
     .icon-text {
-      color: #495ac3;
+      color: var(--dash-ink, #495ac3);
       font-size: 23px;
       font-weight: 700;
     }
@@ -370,10 +397,10 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
       align-items: center;
       justify-content: center;
       border-radius: 16px;
-      background-color: #f0f2fb;
+      background-color: var(--dash-soft, #f0f2fb);
     }
     .button-arrow {
-      color: #5261b5;
+      color: var(--dash-ink, #5261b5);
       font-size: 23px;
     }
     @keyframes rise-in {
@@ -395,14 +422,20 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
       flex-direction: row;
       align-items: center;
       justify-content: space-between;
-      background-color: #ffffff;
+      background-color: var(--dash-surface, #ffffff);
       padding: 12px 16px;
       border-bottom-width: 1px;
-      border-bottom-color: #e5e5ea;
+      border-bottom-color: var(--dash-outline, #e5e5ea);
+    }
+    .back-control {
+      height: 44px;
+      justify-content: center;
+      border-radius: 15px;
+      background-color: var(--dash-soft, transparent);
     }
     .back-button {
       font-size: 28px;
-      color: #007aff;
+      color: var(--dash-ink, #007aff);
       width: 44px;
       text-align: center;
     }
@@ -418,21 +451,21 @@ type ViewState = 'home' | 'questions' | 'answer' | 'games';
       .home-screen { background-color: #0c1020; }
       .title, .section-title { color: #f5f6ff; }
       .subtitle, .action-subtitle { color: #a7b0cd; }
-      .eyebrow, .section-kicker { color: #aab8ff; }
-      .eyebrow-dot { background-color: #9aa8ff; }
+      .eyebrow, .section-kicker { color: var(--dash-ink, #aab8ff); }
+      .eyebrow-dot { background-color: var(--dash-ink, #9aa8ff); }
       .action-card {
-        background-color: #171e35;
-        border-color: #303a5a;
+        background-color: var(--dash-surface, #171e35);
+        border-color: var(--dash-outline, #303a5a);
       }
       .action-title { color: #f5f6ff; }
-      .questions-icon { background-color: #303761; }
-      .games-icon { background-color: #273d61; }
-      .icon-text { color: #c4ceff; }
-      .arrow-circle { background-color: #293451; }
-      .button-arrow { color: #c4ceff; }
+      .questions-icon { background-color: var(--dash-soft, #303761); }
+      .games-icon { background-color: var(--dash-soft, #273d61); }
+      .icon-text { color: var(--dash-ink, #c4ceff); }
+      .arrow-circle { background-color: var(--dash-soft, #293451); }
+      .button-arrow { color: var(--dash-ink, #c4ceff); }
       .header-bar {
-        background-color: #1f1f23;
-        border-bottom-color: #3f3f43;
+        background-color: var(--dash-surface, #1f1f23);
+        border-bottom-color: var(--dash-outline, #3f3f43);
       }
       .header-title {
         color: #ffffff;
@@ -446,7 +479,15 @@ export class RegisteredCoupledView implements OnInit {
   partnerId = signal<number | null>(null);
   currentView = signal<ViewState>('home');
   selectedQuestion = signal<QuestionWithAnswers | null>(null);
-  daysTogether = signal<number>(0);
+  @Output() userOrCoupleChanged = new EventEmitter<void>();
+  protected readonly loadedCouple = signal<{ coupleId: number; userId: number } | null>(null);
+  protected readonly joinedOn = signal<string | null>(null);
+  protected readonly anniversaryDate = signal<string | null>(null);
+  protected readonly daysTogether = computed(() => {
+    const date = this.anniversaryDate() ?? this.joinedOn();
+    const day = date ? calendarDay(date) : null;
+    return day === null ? null : Math.max(0, todayCalendarDay() - day);
+  });
   coupleId: string | null = null;
   private currentUserId: string | null = null;
 
@@ -456,8 +497,9 @@ export class RegisteredCoupledView implements OnInit {
     return this.coupleId ? parseInt(this.coupleId, 10) : null;
   }
 
-  ngOnInit(): void {
-    this.loadPartnerInfo();
+  async ngOnInit(): Promise<void> {
+    await this.loadCurrentUserInfo();
+    await this.loadPartnerInfo();
   }
 
   navigateTo(view: ViewState): void {
@@ -471,22 +513,29 @@ export class RegisteredCoupledView implements OnInit {
 
   private async loadPartnerInfo(): Promise<void> {
     try {
-      this.currentUserId = await AsyncStorage.getItem('userId');
       this.coupleId = await AsyncStorage.getItem('userCoupleId');
 
-      if (!this.currentUserId || !this.coupleId) {
+      if (!this.coupleId || !this.currentUserId) {
         console.error('User ID or Couple ID not found in storage');
+        this.userOrCoupleChanged.emit();
         return;
       }
 
-      const couple = await this.fetchCouple(this.currentUserId);
-      if (!couple) return;
+      const couple = await this.fetchCouple(this.currentUserId!);
+      if (!couple) {
+        console.error('Error fetching couple');
+        return;
+      }
+
+      const userId = Number(this.currentUserId);
+      this.joinedOn.set(couple.createdDate?.slice(0, 10) ?? null);
+      this.anniversaryDate.set(couple.anniversaryDate ?? null);
+      this.loadedCouple.set({ coupleId: couple.coupleId, userId });
 
       const partnerId = couple.user1Id.toString() === this.currentUserId ? couple.user2Id : couple.user1Id;
       this.partnerId.set(partnerId);
 
       await Promise.all([
-        this.loadCurrentUserInfo(),
         this.loadPartnerInfo2(partnerId),
       ]);
     } catch (err) {
@@ -499,10 +548,16 @@ export class RegisteredCoupledView implements OnInit {
       this.http
         .get<Couple>(`${environment.apiUrl}/couple/${userId}`)
         .subscribe({
-          next: (couple) => {
-            if (couple.createdDate) {
-              this.calculateDaysTogether(couple.createdDate);
+          next: async (couple) =>  {
+            if (!couple) {
+              console.error('Couple not found for current user');
+              await AsyncStorage.removeItem('userCoupleId');
+              this.userOrCoupleChanged.emit();
+
+              resolve(null);
+              return;
             }
+            
             resolve(couple);
           },
           error: (err) => {
@@ -513,22 +568,17 @@ export class RegisteredCoupledView implements OnInit {
     });
   }
 
-  private calculateDaysTogether(createdDate: string): void {
-    try {
-      const created = new Date(createdDate);
-      const now = new Date();
-      const diff = now.getTime() - created.getTime();
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      this.daysTogether.set(Math.max(0, days));
-    } catch (err) {
-      console.error('Error calculating days together:', err);
-    }
+  protected datingDateSaved(value: string | null): void {
+    this.anniversaryDate.set(value);
+    this.navigateTo('home');
   }
 
   private async loadCurrentUserInfo(): Promise<void> {
+    this.currentUserId = await AsyncStorage.getItem('userId');
     if (!this.currentUserId) return;
 
     try {
+      var isError = false;
       const user = await new Promise<User>((resolve) => {
         this.http
           .get<User>(`${environment.apiUrl}/user/${this.currentUserId}`)
@@ -536,6 +586,7 @@ export class RegisteredCoupledView implements OnInit {
             next: (user) => resolve(user),
             error: (err) => {
               console.error('Failed to fetch current user:', err);
+              isError = true;
               resolve(null as unknown as User);
             },
           });
@@ -543,6 +594,11 @@ export class RegisteredCoupledView implements OnInit {
 
       if (user) {
         this.currentUserName.set(user.name);
+      } else if (!isError && !user) {
+        console.error('Current user not found');
+        await AsyncStorage.removeItem('userCoupleId');
+        await AsyncStorage.removeItem('userId');
+        this.userOrCoupleChanged.emit();
       }
     } catch (err) {
       console.error('Error loading current user info:', err);

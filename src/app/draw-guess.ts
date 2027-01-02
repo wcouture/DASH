@@ -209,26 +209,26 @@ function parseState(json: string): DrawingState {
     .screen { flex: 1; background-color: #f5f6fc; }
     .header { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 20px; }
     .back, .header-spacer { width: 44px; height: 44px; }
-    .back { border-radius: 15px; background-color: #e8ebfb; justify-content: center; }
-    .back-icon { text-align: center; color: #4b51b6; font-size: 30px; }
-    .mode-button { min-width: 56px; height: 40px; padding: 8px; border-radius: 14px; align-items: center; justify-content: center; background-color: #e8ebfb; }
-    .mode-button-text { color: #5058ba; font-size: 12px; font-weight: 800; }
+    .back { border-radius: 15px; background-color: var(--dash-soft, #e8ebfb); justify-content: center; }
+    .back-icon { text-align: center; color: var(--dash-ink, #4b51b6); font-size: 30px; }
+    .mode-button { min-width: 56px; height: 40px; padding: 8px; border-radius: 14px; align-items: center; justify-content: center; background-color: var(--dash-soft, #e8ebfb); }
+    .mode-button-text { color: var(--dash-ink, #5058ba); font-size: 12px; font-weight: 800; }
     .header-title { color: #343c70; font-size: 11px; font-weight: 800; letter-spacing: 1.8px; }
     .body { flex: 1; }
     .content { padding: 12px; padding-bottom: 48px; align-items: center; gap: 20px; }
     .intro { align-items: center; gap: 8px; padding: 12px 6px 6px; }
-    .eyebrow { color: #747ad4; font-weight: 800; font-size: 10px; letter-spacing: 1.5px; text-align: center; }
+    .eyebrow { color: var(--dash-ink, #747ad4); font-weight: 800; font-size: 10px; letter-spacing: 1.5px; text-align: center; }
     .title { color: #1c2344; font-size: 32px; font-weight: 800; text-align: center; }
     .subtitle { color: #737d99; font-size: 14px; line-height: 21px; text-align: center; }
-    .game-card, .error-card { width: 100%; max-width: 480px; border-radius: 26px; padding: 14px; background-color: #ffffff; border-width: 1px; border-color: #e7e9f5; gap: 12px; }
+    .game-card, .error-card { width: 100%; max-width: 480px; border-radius: 26px; padding: 14px; background-color: var(--dash-surface, #ffffff); border-width: 1px; border-color: var(--dash-outline, #e7e9f5); gap: 12px; }
     .card-top { flex-direction: row; justify-content: space-between; align-items: center; }
-    .round { color: #5b62c7; font-weight: 800; font-size: 11px; letter-spacing: 1px; }
+    .round { color: var(--dash-ink, #5b62c7); font-weight: 800; font-size: 11px; letter-spacing: 1px; }
     .role { color: #898fa8; font-weight: 700; font-size: 10px; }
     .card-title { color: #202748; font-size: 21px; font-weight: 800; }
     .card-copy { color: #77809a; font-size: 14px; line-height: 21px; }
-    .word-inline { color: #555dc5; font-weight: 800; }
-    .mode-notice { background-color: #f0f1ff; padding: 10px 12px; border-radius: 12px; }
-    .mode-notice-text { color: #6269bc; font-size: 12px; font-weight: 700; }
+    .word-inline { color: var(--dash-ink, #555dc5); font-weight: 800; }
+    .mode-notice { background-color: var(--dash-soft, #f0f1ff); padding: 10px 12px; border-radius: 12px; }
+    .mode-notice-text { color: var(--dash-ink, #6269bc); font-size: 12px; font-weight: 700; }
     .canvas-frame { padding: 5px; border-radius: 15px; background-color: #eceef9; margin-top: 5px; }
     .canvas { width: 100%; flex-direction: row; flex-wrap: wrap; background-color: #fff; border-radius: 10px; overflow: hidden; }
     .pixel { aspect-ratio: 1; }
@@ -239,13 +239,13 @@ function parseState(json: string): DrawingState {
     .palette-heading { flex-direction: row; align-items: center; justify-content: space-between; }
     .palette { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; }
     .swatch-wrap { width: 40px; height: 40px; border-radius: 20px; align-items: center; justify-content: center; border-width: 2px; border-color: transparent; }
-    .swatch-wrap.selected { border-color: #656bd2; }
+    .swatch-wrap.selected { border-color: var(--dash-ink, #656bd2); }
     .swatch { width: 28px; height: 28px; border-radius: 14px; background-color: #f1f2f8; align-items: center; justify-content: center; }
     .eraser { color: #858da7; font-size: 22px; }
     .clear { margin-left: auto; padding: 10px; }
-    .clear-text { color: #626ac4; font-weight: 700; font-size: 13px; }
-    .input { color: #202748; background-color: #f5f6fb; border-width: 1px; border-color: #e5e8f4; border-radius: 14px; padding: 14px; font-size: 16px; }
-    .primary { background-color: #575ed0; border-radius: 15px; padding: 16px; align-items: center; transition: transform 140ms ease, opacity 140ms ease; }
+    .clear-text { color: var(--dash-ink, #626ac4); font-weight: 700; font-size: 13px; }
+    .input { color: #202748; background-color: var(--dash-soft, #f5f6fb); border-width: 1px; border-color: var(--dash-outline, #e5e8f4); border-radius: 14px; padding: 14px; font-size: 16px; }
+    .primary { background-color: var(--dash-primary, #575ed0); border-radius: 15px; padding: 16px; align-items: center; transition: transform 140ms ease, opacity 140ms ease; }
     .primary:active, .back:active, .mode-button:active, .swatch-wrap:active, .clear:active { transform: scale(0.96); opacity: 0.8; }
     .primary-text { color: #fff; font-size: 15px; font-weight: 800; }
     .footnote, .privacy, .loading, .saving { color: #8a92aa; font-size: 12px; line-height: 18px; text-align: center; }
@@ -256,11 +256,11 @@ function parseState(json: string): DrawingState {
     .error-action-text { color: #9c475c; font-weight: 800; }
     @media (prefers-color-scheme: dark) {
       .screen { background-color: #101326; } .header-title, .title, .card-title { color: #f1f2ff; }
-      .back { background-color: #272d50; } .back-icon, .eyebrow, .round, .clear-text, .word-inline { color: #b3baff; }
-      .mode-button, .mode-notice { background-color: #2a3153; } .mode-button-text, .mode-notice-text { color: #b3baff; }
+      .back { background-color: var(--dash-soft, #272d50); } .back-icon, .eyebrow, .round, .clear-text, .word-inline { color: var(--dash-ink, #b3baff); }
+      .mode-button, .mode-notice { background-color: var(--dash-soft, #2a3153); } .mode-button-text, .mode-notice-text { color: var(--dash-ink, #b3baff); }
       .subtitle, .card-copy, .footnote, .privacy, .loading { color: #a2acc7; }
-      .game-card { background-color: #1b2038; border-color: #303750; }
-      .canvas-frame { background-color: #303854; } .input { background-color: #252c47; border-color: #384160; color: #fff; }
+      .game-card { background-color: var(--dash-surface, #1b2038); border-color: var(--dash-outline, #303750); }
+      .canvas-frame { background-color: #303854; } .input { background-color: var(--dash-soft, #252c47); border-color: var(--dash-outline, #384160); color: #fff; }
       .error-card { background-color: #3a2533; border-color: #704055; } .error-title, .error-text, .error-action-text { color: #ffc0ce; }
     }
     @media (prefers-reduced-motion: reduce) { .primary { transition: none; } .primary:active, .back:active, .mode-button:active, .swatch-wrap:active, .clear:active { transform: none; } }

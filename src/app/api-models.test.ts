@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { render, screen, userEvent, waitFor } from '@ng-native/testing';
+import { fireEvent, render, screen, userEvent, waitFor, within } from '@ng-native/testing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { of, throwError } from 'rxjs';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -19,7 +19,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-const couple = { coupleId: 7, user1Id: 1, user2Id: 2, createdDate: '2026-01-01T00:00:00Z' };
+const couple = { coupleId: 7, user1Id: 1, user2Id: 2, createdDate: '2026-01-01T00:00:00Z', anniversaryDate: null };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -41,6 +41,47 @@ test('reads camelCase couple and user responses with numeric IDs', async () => {
   expect(await screen.findByText('Alex')).toBeTruthy();
   expect(await screen.findByText('Sam')).toBeTruthy();
   expect(get).toHaveBeenCalledWith('https://test.example/couple/1');
+});
+
+test('validates, saves, reloads and clears the shared calendar date', async () => {
+  let anniversaryDate: string | null = null;
+  const get = vi.fn((url: string) => {
+    if (url.endsWith('/couple/1')) return of({ ...couple, anniversaryDate });
+    if (url.endsWith('/user/1')) return of({ userId: 1, name: 'Alex' });
+    if (url.endsWith('/user/2')) return of({ userId: 2, name: 'Sam' });
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  const patch = vi.fn((_url: string, update: { anniversaryDate: string | null }) => {
+    anniversaryDate = update.anniversaryDate;
+    return of({ anniversaryDate });
+  });
+  const providers = [{ provide: HttpClient, useValue: { get, patch } }];
+  const user = userEvent.setup();
+  const press = async (name: string) => user.press(await screen.findByRole('button', { name }));
+  const setField = (label: string, value: string) => fireEvent(screen.getByLabelText(label), 'changeText', value);
+  const app = await render(RegisteredCoupledView, { providers });
+  await screen.findByText('Days Together');
+  const defaultCount = app.instance['daysTogether']()!;
+  await press('Couple settings');
+  await setField('Month', '2');
+  await setField('Day', '29');
+  await setField('Year', '2021');
+  await press('Save date');
+  expect(screen.getByRole('alert')).toBeTruthy();
+  expect(patch).not.toHaveBeenCalled();
+
+  await setField('Year', '2020');
+  await press('Save date');
+  expect(patch).toHaveBeenLastCalledWith('https://test.example/couple/7/anniversary', { userId: 1, anniversaryDate: '2020-02-29' });
+  expect(await screen.findByText(String(defaultCount + 2133))).toBeTruthy();
+
+  app.unmount();
+  await render(RegisteredCoupledView, { providers });
+  await press('Couple settings');
+  expect(screen.getByDisplayValue('2020')).toBeTruthy();
+  await press('Use DASH connection date');
+  expect(patch).toHaveBeenLastCalledWith('https://test.example/couple/7/anniversary', { userId: 1, anniversaryDate: null });
+  expect(await screen.findByText(String(defaultCount))).toBeTruthy();
 });
 
 test('filters the current numeric user and displays request sender names', async () => {
@@ -143,11 +184,16 @@ test('opens a question from the coupled home and returns to the list', async () 
     if (url.endsWith('/question/5/answers')) return of([]);
     throw new Error(`Unexpected request: ${url}`);
   });
-  await render(RegisteredCoupledView, { providers: [{ provide: HttpClient, useValue: { get } }] });
+  await render(RegisteredCoupledView, { os: 'ios', providers: [{ provide: HttpClient, useValue: { get } }] });
   const user = userEvent.setup();
   await user.press(screen.getByRole('button', { name: 'Open daily questions' }));
   await user.press(await screen.findByRole('button', { name: 'Question: A question?' }));
   expect(await screen.findByText('Your Answer')).toBeTruthy();
+  const scroll = screen.getByTestId('answer-scroll');
+  expect(scroll.props['automaticallyAdjustKeyboardInsets']).toBe(true);
+  expect(within(scroll).getByText('A question?')).toBeTruthy();
+  expect(within(scroll).getByLabelText('Your answer')).toBeTruthy();
+  expect(within(scroll).getByRole('button', { name: 'Submit answer' })).toBeTruthy();
   await user.press(screen.getByRole('button', { name: 'Back to questions' }));
   expect(await screen.findByText('Daily Questions')).toBeTruthy();
 });

@@ -91,38 +91,38 @@ import { BackgroundSurfaceDirective } from './shared/app-backdrop';
     }
     .screen { flex: 1; background-color: #f3f5fb; }
     .header { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 20px; }
-    .back-control { width: 44px; height: 44px; justify-content: center; border-radius: 15px; background-color: #e7eafa; transition: opacity 140ms ease; }
+    .back-control { width: 44px; height: 44px; justify-content: center; border-radius: 15px; background-color: var(--dash-soft, #e7eafa); transition: opacity 140ms ease; }
     .back-control:active { opacity: 0.65; }
-    .back-button { font-size: 30px; color: #464fc2; text-align: center; }
+    .back-button { font-size: 30px; color: var(--dash-ink, #464fc2); text-align: center; }
     .header-title { font-size: 16px; font-weight: 700; color: #18203a; }
     .body { flex: 1; padding: 20px; }
     .game-container { gap: 24px; align-items: center; padding-bottom: 32px; }
     .status { width: 100%; align-items: center; gap: 9px; padding-top: 24px; padding-bottom: 8px; }
-    .eyebrow { color: #5963bf; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; }
+    .eyebrow { color: var(--dash-ink, #5963bf); font-size: 11px; font-weight: 700; letter-spacing: 1.5px; }
     .current-player, .result-text { font-size: 25px; font-weight: 700; color: #1a2240; text-align: center; }
     .status-hint { color: #6b7590; font-size: 14px; text-align: center; }
-    .board { flex-direction: row; flex-wrap: wrap; width: 100%; max-width: 420px; gap: 8px; justify-content: center; padding: 12px; background-color: #e6eaf5; border-radius: 26px; }
-    .cell { width: 30%; aspect-ratio: 1; background-color: #ffffff; border-radius: 18px; justify-content: center; align-items: center; border-width: 1px; border-color: #dce2f1; transition: transform 140ms ease, background-color 140ms ease; }
-    .cell.playable:active { transform: scale(0.94); background-color: #e4e8ff; }
-    .cell-text { font-size: 38px; font-weight: 700; color: #505bd0; }
+    .board { flex-direction: row; flex-wrap: wrap; width: 100%; max-width: 420px; gap: 8px; justify-content: center; padding: 12px; background-color: var(--dash-soft, #e6eaf5); border-radius: 26px; }
+    .cell { width: 30%; aspect-ratio: 1; background-color: var(--dash-surface, #ffffff); border-radius: 18px; justify-content: center; align-items: center; border-width: 1px; border-color: var(--dash-outline, #dce2f1); transition: transform 140ms ease, background-color 140ms ease; }
+    .cell.playable:active { transform: scale(0.94); background-color: var(--dash-outline, #e4e8ff); }
+    .cell-text { font-size: 38px; font-weight: 700; color: var(--dash-ink, #505bd0); }
     .actions { width: 100%; max-width: 420px; gap: 12px; }
     .button, .secondary-button { border-radius: 16px; padding: 17px; align-items: center; justify-content: center; transition: opacity 140ms ease, transform 140ms ease; }
-    .button { background-color: #505bd0; }
+    .button { background-color: var(--dash-primary, #505bd0); }
     .button:active, .secondary-button:active { opacity: 0.8; transform: scale(0.98); }
     .button-text { color: #ffffff; font-size: 16px; font-weight: 700; }
-    .secondary-button { background-color: #e7eafa; }
-    .secondary-button-text { color: #404b9d; font-size: 16px; font-weight: 700; }
+    .secondary-button { background-color: var(--dash-soft, #e7eafa); }
+    .secondary-button-text { color: var(--dash-ink, #404b9d); font-size: 16px; font-weight: 700; }
     .loading { font-size: 16px; color: #6b7590; text-align: center; margin-top: 40px; }
     @media (prefers-color-scheme: dark) {
       .screen { background-color: #0d1020; }
-      .back-control, .secondary-button { background-color: #202744; }
-      .back-button, .secondary-button-text, .eyebrow { color: #aab4ff; }
+      .back-control, .secondary-button { background-color: var(--dash-soft, #202744); }
+      .back-button, .secondary-button-text, .eyebrow { color: var(--dash-ink, #aab4ff); }
       .header-title, .current-player, .result-text { color: #f3f5ff; }
       .status-hint, .loading { color: #a4aec7; }
-      .board { background-color: #1a2138; }
-      .cell { background-color: #252e49; border-color: #374363; }
-      .cell.playable:active { background-color: #39466e; }
-      .cell-text { color: #b6beff; }
+      .board { background-color: var(--dash-soft, #1a2138); }
+      .cell { background-color: var(--dash-surface, #252e49); border-color: var(--dash-outline, #374363); }
+      .cell.playable:active { background-color: var(--dash-outline, #39466e); }
+      .cell-text { color: var(--dash-ink, #b6beff); }
     }
     @media (prefers-reduced-motion: reduce) { .cell, .button, .secondary-button, .back-control { transition: none; } .cell.playable:active, .button:active, .secondary-button:active { transform: none; } }
   `,
